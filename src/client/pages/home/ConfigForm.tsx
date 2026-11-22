@@ -29,7 +29,7 @@ export function ConfigForm({
         <Button
           ref={guideButtonRef}
           variant="outline"
-          className="col-start-2 row-start-1 h-10 rounded-xl text-primary sm:row-end-3"
+          className="col-start-2 row-start-1 h-10 rounded-xl text-primary sm:row-span-2"
           onClick={onOpenGuide}
         >
           <Compass aria-hidden="true" />

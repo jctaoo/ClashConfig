@@ -87,7 +87,7 @@ app.get(
         });
       } else {
         // 不进行配置优化，但是会转化为客户端配置
-        // Support this in future version
+        // TODO: Support this in future version
       }
 
       return c.text(contentFinal, 200, {

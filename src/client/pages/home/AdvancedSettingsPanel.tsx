@@ -4,27 +4,52 @@ import { Input } from "@/client/components/ui/input";
 import { Label } from "@/client/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/client/components/ui/select";
 import SquishSwitch, { type SquishSwitchProps } from "@/client/components/SquishSwitch";
-import { cn } from "@/client/lib/utils";
 import { useConfigStore } from "@/client/stores/config-store";
 
 const logLevels = ["debug", "info", "warning", "error", "silent"] as const;
 
-function WorkspaceSwitch(props: Pick<SquishSwitchProps, "checked" | "disabled" | "id" | "onChange">) {
+function WorkspaceSwitch({
+  id,
+  label,
+  description,
+  disabled,
+  ...props
+}: Pick<SquishSwitchProps, "checked" | "disabled" | "onChange"> & {
+  id: string;
+  label: string;
+  description: string;
+}) {
+  const descriptionId = `${id}-description`;
+
   return (
-    <SquishSwitch
-      {...props}
-      width={44}
-      height={24}
-      radius={12}
-      speed={76}
-      stretch={11}
-      colorDuration={150}
-      hoverScale={1}
-      trackColor="var(--input)"
-      trackOnColor="var(--primary)"
-      thumbColor="var(--card)"
-      thumbOnColor="var(--primary-foreground)"
-    />
+    <div className="flex items-center justify-between gap-3">
+      <div className="space-y-1">
+        <Label htmlFor={id} className={disabled ? "text-muted-foreground" : "cursor-pointer"}>
+          {label}
+        </Label>
+        <p id={descriptionId} className="text-sm text-muted-foreground">
+          {description}
+        </p>
+      </div>
+      <SquishSwitch
+        {...props}
+        id={id}
+        disabled={disabled}
+        aria-describedby={descriptionId}
+        className="shrink-0"
+        width={44}
+        height={24}
+        radius={12}
+        speed={76}
+        stretch={11}
+        colorDuration={150}
+        hoverScale={1}
+        trackColor="var(--input)"
+        trackOnColor="var(--primary)"
+        thumbColor="var(--card)"
+        thumbOnColor="var(--primary-foreground)"
+      />
+    </div>
   );
 }
 
@@ -53,27 +78,21 @@ export function AdvancedSettingsPanel() {
       </div>
       <div className="mt-5 space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="convert" className="min-h-9 cursor-pointer">
-              配置优化
-            </Label>
-            <WorkspaceSwitch
-              id="convert"
-              checked={convert}
-              onChange={(value) => updateFormValues({ convert: value })}
-            />
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="quic" className={cn("min-h-9", convert ? "cursor-pointer" : "text-muted-foreground")}>
-              禁用 QUIC
-            </Label>
-            <WorkspaceSwitch
-              id="quic"
-              checked={quic}
-              onChange={(value) => updateFormValues({ quic: value })}
-              disabled={!convert}
-            />
-          </div>
+          <WorkspaceSwitch
+            id="convert"
+            label="配置优化"
+            description="启用规则与 DNS 优化"
+            checked={convert}
+            onChange={(value) => updateFormValues({ convert: value })}
+          />
+          <WorkspaceSwitch
+            id="quic"
+            label="禁用 QUIC"
+            description="推荐开启以降低网络异常"
+            checked={quic}
+            onChange={(value) => updateFormValues({ quic: value })}
+            disabled={!convert}
+          />
         </div>
         <fieldset disabled={!convert} className="grid min-w-0 gap-4 border-t pt-5 sm:grid-cols-2">
           <div className="space-y-2">

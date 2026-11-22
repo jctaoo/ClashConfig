@@ -30,6 +30,7 @@ export interface SquishSwitchProps {
   hoverScale?: number;
   colorDuration?: number;
   ariaLabel?: string;
+  "aria-describedby"?: string;
   className?: string;
   id?: string;
 }
@@ -69,6 +70,7 @@ const SquishSwitch: React.FC<SquishSwitchProps> = ({
   hoverScale = 1.035,
   colorDuration = 320,
   ariaLabel,
+  "aria-describedby": ariaDescribedBy,
   className = "",
   id,
 }) => {
@@ -194,6 +196,7 @@ const SquishSwitch: React.FC<SquishSwitchProps> = ({
         aria-checked={on}
         disabled={disabled}
         aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
         className="group relative m-0 inline-block cursor-pointer touch-pan-y rounded-[var(--ss-r)] border-0 bg-transparent p-0 outline-none select-none [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] after:absolute after:-inset-2 after:content-[''] data-[held]:cursor-grabbing focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
         data-on={on ? "" : undefined}
         data-held={dragging ? "" : undefined}

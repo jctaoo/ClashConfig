@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTheme } from "next-themes";
+import { Github, KeyRound, Monitor, Moon, Sun } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Github, KeyRound, Layers3, Monitor, Moon, Sun } from "lucide-react";
 import { Button } from "@/client/components/ui/button";
 import {
   DropdownMenu,
@@ -26,19 +26,26 @@ export function AppHeader() {
   const ThemeIcon = currentTheme.icon;
 
   return (
-    <header className="sticky top-0 z-10 w-full border-b bg-card/90 backdrop-blur-md">
-      <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-2 px-4 sm:px-8">
+    <header className="sticky top-0 z-10">
+      <div className="mx-auto flex h-12 max-w-6xl items-center justify-between gap-1 px-3 sm:gap-4 sm:px-8">
         <Link
           to="/"
-          className="flex min-h-11 items-center gap-2.5 rounded-lg text-base font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg text-sm font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-ring sm:gap-2 sm:text-base"
         >
-          <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
-            <Layers3 className="size-[18px]" aria-hidden="true" />
-          </span>
+          <img src="/favicon-32x32.png" alt="" width={18} height={18} className="rounded-md" />
           ClashConfig
         </Link>
-        <div role="group" aria-label="站点工具" className="flex items-center gap-0.5 text-muted-foreground sm:gap-1.5">
-          <Button variant="ghost" size="icon-lg" asChild>
+        <div role="group" aria-label="站点工具" className="flex items-center gap-0.5 text-muted-foreground sm:gap-1">
+          <Button
+            variant="ghost"
+            size="lg"
+            onClick={() => setTokenDialogOpen(true)}
+            className="gap-1.5 has-[>svg]:px-1.5 motion-reduce:transition-none sm:has-[>svg]:px-3"
+          >
+            <KeyRound className="size-[18px]" aria-hidden="true" />
+            管理 Token
+          </Button>
+          <Button variant="ghost" size="icon" className="motion-reduce:transition-none sm:size-10" asChild>
             <a
               href="https://github.com/jctaoo/ClashConfig"
               target="_blank"
@@ -48,20 +55,14 @@ export function AppHeader() {
               <Github className="size-[18px]" aria-hidden="true" />
             </a>
           </Button>
-          <Button
-            variant="ghost"
-            onClick={() => setTokenDialogOpen(true)}
-            className="h-10 gap-1.5"
-            aria-label="管理 Token"
-          >
-            <KeyRound aria-hidden="true" />
-            <span className="hidden min-[360px]:inline">
-              <span className="hidden sm:inline">管理 </span>Token
-            </span>
-          </Button>
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-lg" aria-label="切换主题">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="切换主题"
+                className="motion-reduce:transition-none sm:size-10"
+              >
                 <ThemeIcon className="size-[18px]" aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
