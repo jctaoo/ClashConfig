@@ -19,7 +19,7 @@ export function ConfigForm({
 }) {
   return (
     <LazyMotion features={domAnimation} strict>
-      <div className="mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b pb-6 sm:mb-7 sm:pb-7">
+      <div className="mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:mb-7">
         <h1 className="col-start-1 row-start-1 text-[1.9rem] leading-tight font-bold tracking-tight sm:text-4xl">
           订阅配置
         </h1>

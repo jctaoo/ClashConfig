@@ -10,7 +10,7 @@ import React, {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { animate, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
+import { animate, cancelFrame, frame, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
 import * as m from "motion/react-m";
 
 export type RubberSegmentSize = "sm" | "md" | "lg";
@@ -191,13 +191,15 @@ const RubberSegment: React.FC<RubberSegmentProps> = ({
       jumpTo(committed.current);
     };
 
-    measure();
+    // Measure in Motion's read phase so the initial clip update survives Strict Mode's effect replay.
+    frame.read(measure);
     const observer = new ResizeObserver(measure);
     observer.observe(track);
     document.fonts?.ready.then(measure);
 
     return () => {
       observing = false;
+      cancelFrame(measure);
       observer.disconnect();
     };
   }, [listKey, itemCount, size, inset, equalSlots, innerW, jumpTo]);
