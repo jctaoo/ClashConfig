@@ -1,0 +1,23 @@
+@reference "../../index.css";
+
+@layer components {
+  .workspace-panel {
+    @apply rounded-2xl border bg-card text-card-foreground shadow-xs;
+  }
+
+  .subscription-panel:focus-within {
+    border-color: color-mix(in srgb, var(--ring) 58%, var(--border));
+  }
+
+  .workspace-segment {
+    --rs-focus: var(--ring);
+  }
+
+  .workspace-icon {
+    @apply grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary;
+  }
+
+  .workspace-icon > svg {
+    @apply size-5;
+  }
+}

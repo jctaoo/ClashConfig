@@ -1,0 +1,5 @@
+@layer components {
+  .technical-grid {
+    mask-image: linear-gradient(to bottom, #000, transparent);
+  }
+}

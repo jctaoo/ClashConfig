@@ -1,13 +1,14 @@
 import { ClientCoreType, clientCoreType, ClientType } from "../client";
+import { defaultDnsPolicy, dnsNameserverOptions, dnsRuleOptions, type DNSPolicy } from "./dns-policy";
 import type { AnyJson } from "./type";
 import { z } from "zod";
 
 export const DNSPolicySchema = z.object({
-  nameserver: z.enum(["direct", "strict"]).default("strict").describe("DNS nameserver 组"),
-  rules: z.enum(["always-resolve", "remote"]).default("remote").describe("未命中规则流量 DNS 解析策略"),
+  nameserver: z.enum(dnsNameserverOptions).default(defaultDnsPolicy.nameserver).describe("DNS nameserver 组"),
+  rules: z.enum(dnsRuleOptions).default(defaultDnsPolicy.rules).describe("未命中规则流量 DNS 解析策略"),
 });
 
-export type DNSPolicy = z.infer<typeof DNSPolicySchema>;
+export type { DNSPolicy } from "./dns-policy";
 
 const extraFakeIpFilters = [
   // stun

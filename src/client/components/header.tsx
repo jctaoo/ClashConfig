@@ -1,71 +1,84 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useTheme } from "next-themes";
 import { Link } from "react-router-dom";
-import { Switch } from "@/client/components/ui/switch";
-import { Separator } from "@/client/components/ui/separator";
+import { Github, KeyRound, Layers3, Monitor, Moon, Sun } from "lucide-react";
 import { Button } from "@/client/components/ui/button";
-import { Key, Github } from "lucide-react";
-import { TokenManagementDialog } from "@/client/components/token-management-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/client/components/ui/dropdown-menu";
+import { TokenManagementDialog } from "@/client/components/TokenManagementDialog";
+
+const themeOptions = [
+  { value: "system", label: "跟随系统", icon: Monitor },
+  { value: "light", label: "浅色", icon: Sun },
+  { value: "dark", label: "深色", icon: Moon },
+];
 
 export function AppHeader() {
-  const [dark, setDark] = useState<boolean>(() =>
-    typeof document !== "undefined"
-      ? document.documentElement.classList.contains("dark")
-      : false,
-  );
-
+  const { theme, setTheme } = useTheme();
   const [tokenDialogOpen, setTokenDialogOpen] = useState(false);
 
-  useEffect(() => {
-    const root = document.documentElement;
-    if (dark) root.classList.add("dark");
-    else root.classList.remove("dark");
-  }, [dark]);
+  const currentTheme = themeOptions.find(({ value }) => value === theme) ?? themeOptions[0];
+  const ThemeIcon = currentTheme.icon;
 
   return (
-    <header className="sticky top-0 z-10 w-full bg-background/80 backdrop-blur supports-backdrop-filter:bg-background/60">
-      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
-        <div className="flex items-center gap-2">
-          <Link to="/" className="text-lg font-semibold tracking-tight hover:opacity-90">
-            ClashConfig
-          </Link>
-          <Separator orientation="vertical" className="mx-2 h-5" />
-        </div>
-        <div className="flex items-center gap-4">
-          <Button
-            variant="ghost"
-            size="sm"
-            asChild
-          >
+    <header className="sticky top-0 z-10 w-full border-b bg-card/90 backdrop-blur-md">
+      <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-2 px-4 sm:px-8">
+        <Link
+          to="/"
+          className="flex min-h-11 items-center gap-2.5 rounded-lg text-base font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
+            <Layers3 className="size-[18px]" aria-hidden="true" />
+          </span>
+          ClashConfig
+        </Link>
+        <div role="group" aria-label="站点工具" className="flex items-center gap-0.5 text-muted-foreground sm:gap-1.5">
+          <Button variant="ghost" size="icon-lg" asChild>
             <a
               href="https://github.com/jctaoo/ClashConfig"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sm"
+              aria-label="ClashConfig GitHub 仓库"
             >
-              <Github className="mr-2 h-4 w-4" />
-              Star
+              <Github className="size-[18px]" aria-hidden="true" />
             </a>
           </Button>
           <Button
             variant="ghost"
-            size="sm"
             onClick={() => setTokenDialogOpen(true)}
-            className="text-sm"
+            className="h-10 gap-1.5"
+            aria-label="管理 Token"
           >
-            <Key className="mr-2 h-4 w-4" />
-            <span className="hidden sm:inline">管理 Token</span>
-            <span className="sm:hidden">Token</span>
+            <KeyRound aria-hidden="true" />
+            <span className="hidden min-[360px]:inline">
+              <span className="hidden sm:inline">管理 </span>Token
+            </span>
           </Button>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-muted-foreground hidden sm:inline">Dark</span>
-            <Switch checked={dark} onCheckedChange={setDark} aria-label="Toggle theme" />
-          </div>
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-lg" aria-label="切换主题">
+                <ThemeIcon className="size-[18px]" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="motion-reduce:animate-none">
+              <DropdownMenuRadioGroup aria-label="主题" value={currentTheme.value} onValueChange={setTheme}>
+                {themeOptions.map(({ value, label, icon: Icon }) => (
+                  <DropdownMenuRadioItem key={value} value={value}>
+                    <Icon aria-hidden="true" />
+                    {label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
-      <Separator />
-      
       <TokenManagementDialog open={tokenDialogOpen} onOpenChange={setTokenDialogOpen} />
     </header>
   );
 }
-
