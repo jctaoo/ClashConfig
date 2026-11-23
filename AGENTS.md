@@ -17,7 +17,8 @@
 ## 文件命名与目录
 
 - 手写 React 组件文件用 PascalCase，例如 `ConfigForm.tsx`。页面入口用 `XxxPage.tsx`，例如 `HomePage.tsx` 和 `SetupGuidePage.tsx`。页面目录和独立 CSS 文件用 kebab-case，例如 `setup-guide/` 和 `setup-guide-page.css`。
-- 在 `src/client/pages/` 下按页面分目录。页面入口、专用组件和样式放在各自的页面目录内。跨页复用组件放在 `src/client/components/`，shadcn 基础组件放在 `src/client/components/ui/`。
+- 在 `src/client/pages/` 下按页面分目录，只放页面入口、页面专用组件、样式和页面流程定义。可独立于页面使用的工具逻辑（如订阅链接解析、生成及二维码处理）放在 `src/client/lib/`。
+- 跨页复用组件放在 `src/client/components/`，shadcn 基础组件放在 `src/client/components/ui/`。
 - 复杂界面按职责拆成面板。只在一个组件内使用的小型子组件可以留在同一文件。
 
 ## 界面风格

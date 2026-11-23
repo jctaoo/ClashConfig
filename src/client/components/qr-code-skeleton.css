@@ -1,0 +1,16 @@
+@media (prefers-reduced-motion: no-preference) {
+  .qr-skeleton-pulse {
+    animation: qr-skeleton-pulse 560ms ease-in-out;
+  }
+}
+
+@keyframes qr-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+
+  45% {
+    opacity: 0.2;
+  }
+}

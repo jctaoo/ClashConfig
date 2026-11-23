@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { buildSubscriptionPath } from "../src/client/pages/home/subscription-link";
+import { buildSubscriptionPath } from "../src/client/lib/subscription-link";
 import type { ConfigFormValues } from "../src/client/stores/config-store";
 
 const formValues: ConfigFormValues = {
@@ -18,6 +18,31 @@ test("does not build a link for a blank subscription address", () => {
   assert.equal(buildSubscriptionPath({ ...formValues, subUrl: " \t" }), "");
 });
 
+test.each([
+  "example.invalid/sub",
+  "https:/example.invalid/sub",
+  "https:///example.invalid/sub",
+  "https://",
+  "https://example.invalid:99999/sub",
+  "https://example.invalid/sub with spaces",
+  "https://example.invalid/sub\nhttps://example.invalid/another",
+  "clash://install-config?url=https://example.invalid/sub",
+  "data:application/yaml",
+])("does not build a link for an invalid subscription address %j", (subUrl) => {
+  assert.equal(buildSubscriptionPath({ ...formValues, subUrl }), "");
+});
+
+test.each([
+  "HTTP://example.invalid",
+  "http://[2001:db8::1]:8080/sub%20config?token=a%2Bb",
+  "data:application/yaml,proxies%3A%20%5B%5D",
+])("preserves supported subscription address syntax %j", (subUrl) => {
+  const path = buildSubscriptionPath({ ...formValues, subUrl });
+  const url = new URL(path, "https://example.invalid");
+
+  assert.equal(url.searchParams.get("sub"), btoa(subUrl));
+});
+
 test("encodes the trimmed subscription and omits blank optional parameters", () => {
   const path = buildSubscriptionPath({ ...formValues, subUrl: ` ${formValues.subUrl} ` });
   const url = new URL(path, "https://example.invalid");
@@ -30,6 +55,16 @@ test("encodes the trimmed subscription and omits blank optional parameters", () 
     rules: "remote",
     quic: "false",
     level: "warning",
+  });
+});
+
+test("omits disabled optimization parameters, including a rate that would fail query validation", () => {
+  const path = buildSubscriptionPath({ ...formValues, convert: false, regions: "HK", rate: "0", filter: "trial" });
+  const url = new URL(path, "https://example.invalid");
+
+  assert.deepEqual(Object.fromEntries(url.searchParams), {
+    sub: btoa(formValues.subUrl),
+    convert: "false",
   });
 });
 
