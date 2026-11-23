@@ -333,7 +333,7 @@ pnpm run cli delete sk-your-token
 
 ### 前置要求
 
-1. 安装 Node.js 和 `pnpm`（请先安装 Node.js，然后参见 [pnpm](https://pnpm.io) 获取 pnpm 安装说明）
+安装 Node.js 和 [pnpm](https://pnpm.io)。Vite 启动开发服务和构建时会运行 Node.js 脚本，生成页头字标的 WOFF2 子集。输入字体来自 [Caveat](https://github.com/googlefonts/caveat/tree/59745e818ef7973e11e70cb1358d0e902b56c5fc)，许可证见 [OFL](public/caveat.OFL.txt)。
 
 ### 开发步骤
 

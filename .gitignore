@@ -1,5 +1,6 @@
 # prod
 dist/
+src/client/components/.generated/
 
 # dev
 .yarn/

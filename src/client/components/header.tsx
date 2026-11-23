@@ -11,6 +11,8 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { TokenManagementDialog } from "@/client/components/TokenManagementDialog";
+import wordmarkText from "./wordmark-text.json";
+import "./header.css";
 
 const themeOptions = [
   { value: "system", label: "跟随系统", icon: Monitor },
@@ -30,10 +32,10 @@ export function AppHeader() {
       <div className="mx-auto flex h-12 max-w-6xl items-center justify-between gap-1 px-3 sm:gap-4 sm:px-8">
         <Link
           to="/"
-          className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg text-sm font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-ring sm:gap-2 sm:text-base"
+          className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg focus-visible:outline-2 focus-visible:outline-ring sm:gap-2"
         >
           <img src="/favicon-32x32.png" alt="" width={18} height={18} className="rounded-md" />
-          ClashConfig
+          <span className="header-wordmark text-xl leading-none font-medium sm:text-2xl">{wordmarkText}</span>
         </Link>
         <div role="group" aria-label="站点工具" className="flex items-center gap-0.5 text-muted-foreground sm:gap-1">
           <Button

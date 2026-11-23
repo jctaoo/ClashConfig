@@ -1,0 +1,11 @@
+@font-face {
+  font-family: "Caveat Wordmark";
+  src: url("./.generated/caveat-wordmark.woff2?no-inline") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+.header-wordmark {
+  font-family: "Caveat Wordmark", ui-sans-serif, system-ui, sans-serif;
+}
