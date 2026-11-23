@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/client/components/ui/dialog";
+import { CircleAlert, LoaderCircle } from "lucide-react";
+import Editor from "@monaco-editor/react";
+import { Alert, AlertDescription, AlertTitle } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/client/components/ui/dialog";
 import { Label } from "@/client/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/client/components/ui/select";
-import { Alert, AlertDescription } from "@/client/components/ui/alert";
-import { Loader2, AlertCircle } from "lucide-react";
-import Editor from "@monaco-editor/react";
-import { toast } from "sonner";
 
 interface ConfigPreviewDialogProps {
   open: boolean;
@@ -32,116 +39,152 @@ const USER_AGENTS = [
   { label: "Stash", value: "Stash/3.1.1 Clash/1.9.0", description: "Clash Premium 内核" },
 ];
 
-export function ConfigPreviewDialog({ open, onOpenChange, url }: ConfigPreviewDialogProps) {
-  const [userAgent, setUserAgent] = useState(USER_AGENTS[0].value);
-  const [content, setContent] = useState<string>("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string>("");
+type PreviewState = { status: "loading" } | { status: "ready"; yaml: string } | { status: "error"; message: string };
 
-  // 当 dialog 打开或 url/userAgent 改变时，获取预览内容
+function PreviewContent({ url, userAgent }: { url: string; userAgent: string }) {
+  const [preview, setPreview] = useState<PreviewState>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
-    if (!open || !url) {
-      return;
-    }
+    const controller = new AbortController();
 
-    const fetchPreview = async () => {
-      setLoading(true);
-      setError("");
+    async function loadPreview() {
+      let result: PreviewState;
 
       try {
-        const res = await fetch(url, {
-          headers: {
-            "X-Preview-UA": userAgent,
-          },
+        const response = await fetch(url, {
+          headers: { "X-Preview-UA": userAgent },
+          signal: controller.signal,
         });
 
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+        if (response.ok) {
+          result = { status: "ready", yaml: await response.text() };
+        } else {
+          const message =
+            response.status === 400
+              ? "请检查订阅地址和配置选项，或选择其他客户端后重试。"
+              : "请确认原始地址是可用的 Clash 订阅链接，或稍后重试。";
+          result = { status: "error", message };
         }
-
-        const text = await res.text();
-        setContent(text);
-      } catch (e: any) {
-        const errorMsg = e?.message ?? "预览失败";
-        setError(errorMsg);
-        toast.error(errorMsg);
-      } finally {
-        setLoading(false);
+      } catch {
+        result = { status: "error", message: "未能连接预览服务，请检查网络连接后重试。" };
       }
-    };
 
-    fetchPreview();
-  }, [open, url, userAgent]);
+      if (!controller.signal.aborted) {
+        setPreview(result);
+      }
+    }
+
+    void loadPreview();
+    return () => controller.abort();
+  }, [url, userAgent, attempt]);
+
+  if (preview.status === "loading") {
+    return (
+      <div
+        className="flex min-h-24 items-center justify-center gap-2 rounded-lg border bg-card px-4 py-5 text-sm text-muted-foreground"
+        role="status"
+      >
+        <LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+        正在生成配置预览…
+      </div>
+    );
+  }
+
+  if (preview.status === "error") {
+    return (
+      <Alert className="gap-y-1 rounded-lg border-destructive/25 p-4 sm:p-5 [&>svg]:text-destructive">
+        <CircleAlert aria-hidden="true" />
+        <AlertTitle className="line-clamp-none font-semibold">配置预览失败</AlertTitle>
+        <AlertDescription>
+          <p>{preview.message}</p>
+        </AlertDescription>
+        <div className="col-start-2 mt-3 flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setPreview({ status: "loading" });
+              setAttempt((value) => value + 1);
+            }}
+          >
+            重试
+          </Button>
+          <DialogClose asChild>
+            <Button type="button" size="sm" variant="ghost">
+              返回检查订阅
+            </Button>
+          </DialogClose>
+        </div>
+      </Alert>
+    );
+  }
+
+  return (
+    <div className="h-[60dvh] overflow-hidden rounded-md border">
+      <Editor
+        height="100%"
+        defaultLanguage="yaml"
+        value={preview.yaml}
+        theme="vs-dark"
+        loading={
+          <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground" role="status">
+            <LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+            正在加载编辑器…
+          </div>
+        }
+        options={{
+          readOnly: true,
+          minimap: { enabled: false },
+          scrollBeyondLastLine: false,
+          fontSize: 13,
+          lineNumbers: "on",
+          renderLineHighlight: "none",
+          overviewRulerBorder: false,
+          wordWrap: "on",
+        }}
+      />
+    </div>
+  );
+}
+
+export function ConfigPreviewDialog({ open, onOpenChange, url }: ConfigPreviewDialogProps) {
+  const [userAgent, setUserAgent] = useState(USER_AGENTS[0].value);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-4xl">
-        <DialogHeader>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 sm:max-w-4xl sm:p-6">
+        <DialogHeader className="text-left">
           <DialogTitle>配置预览</DialogTitle>
+          <DialogDescription className="sr-only">查看所选客户端生成的订阅配置。</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
-          {/* UA 选择器 */}
-          <div className="space-y-2 flex flex-row justify-between items-center">
-            <span className="space-y-1">
-              <Label htmlFor="user-agent">客户端类型（User-Agent）</Label>
-              <p className="text-xs text-muted-foreground">
-                不同客户端会生成不同的配置内容，例如 Stash 会展开 GEOSITE 规则
-              </p>
-            </span>
-            <div className="flex flex-row-reverse items-center gap-3">
-              <Select value={userAgent} onValueChange={setUserAgent}>
-                <SelectTrigger id="user-agent" className="w-[250px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {USER_AGENTS.map((ua) => (
-                    <SelectItem key={ua.value} value={ua.value} className="py-2">
-                      <div className="flex flex-col items-start">
-                        <span>{ua.label}</span>
-                        <span className="text-xs text-muted-foreground">{ua.description}</span>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {loading && <Loader2 className="h-5 w-5 shrink-0 animate-spin text-muted-foreground" />}
-            </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <Label htmlFor="user-agent">客户端类型（User-Agent）</Label>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              不同客户端会生成不同的配置内容，例如 Stash 会展开 GEOSITE 规则
+            </p>
           </div>
-
-          {/* 错误状态 */}
-          {error && !loading && (
-            <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-
-          {/* 编辑器 */}
-          <div className="h-[60dvh] overflow-hidden rounded-md border">
-            <Editor
-              height="100%"
-              defaultLanguage="yaml"
-              value={content}
-              theme="vs-dark"
-              loading={
-                <div className="flex h-full items-center justify-center">
-                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                </div>
-              }
-              options={{
-                readOnly: true,
-                minimap: { enabled: false },
-                scrollBeyondLastLine: false,
-                fontSize: 13,
-                lineNumbers: "on",
-                renderLineHighlight: "none",
-                overviewRulerBorder: false,
-                wordWrap: "on",
-              }}
-            />
-          </div>
+          <Select value={userAgent} onValueChange={setUserAgent}>
+            <SelectTrigger id="user-agent" className="w-full min-w-0 sm:w-64 sm:shrink-0">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {USER_AGENTS.map((ua) => (
+                <SelectItem key={ua.value} value={ua.value} className="py-2">
+                  <div className="flex flex-col items-start">
+                    <span>{ua.label}</span>
+                    <span className="text-xs text-muted-foreground">{ua.description}</span>
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
+
+        {open && url && <PreviewContent key={`${userAgent}:${url}`} url={url} userAgent={userAgent} />}
       </DialogContent>
     </Dialog>
   );
