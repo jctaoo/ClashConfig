@@ -1,5 +1,11 @@
 import { ClientCoreType, clientCoreType, ClientType } from "../client";
-import { defaultDnsPolicy, dnsNameserverOptions, dnsRuleOptions, type DNSPolicy } from "./dns-policy";
+import {
+  defaultDnsPolicy,
+  dnsNameserverOptions,
+  dnsOverHttpsServers,
+  dnsRuleOptions,
+  type DNSPolicy,
+} from "./dns-policy";
 import type { AnyJson } from "./type";
 import { z } from "zod";
 
@@ -61,20 +67,8 @@ function dnsNameserver(): DnsNameserver {
   // 默认 DNS, 用于解析 DNS 服务器 的域名
   const defaultDNS = ["tls://223.5.5.5"];
 
-  // 直连 dns on http
-  const directDoH = [
-    "https://223.5.5.5/dns-query", // 阿里DoH
-    "https://doh.pub/dns-query", // 腾讯DoH，因腾讯云即将关闭免费版IP访问，故用域名
-  ];
-
-  // TODO: dns 直接添加到规则
-  const foreignDoH = [
-    "https://cloudflare-dns.com/dns-query", // CloudflareDNS
-    "https://77.88.8.8/dns-query", //YandexDNS
-    "https://8.8.4.4/dns-query#ecs=1.1.1.1/24&ecs-override=true", // GoogleDNS
-    "https://208.67.222.222/dns-query#ecs=1.1.1.1/24&ecs-override=true", // OpenDNS
-    "https://9.9.9.9/dns-query", //Quad9DNS
-  ];
+  const directDoH = [...dnsOverHttpsServers.domestic];
+  const foreignDoH = [...dnsOverHttpsServers.international];
 
   return { defaultDNS, directDoH, foreignDoH };
 }
