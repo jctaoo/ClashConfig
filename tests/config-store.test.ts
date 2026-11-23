@@ -89,3 +89,26 @@ test("skipping the guide works for the current visit when browser storage reject
   const { formValues } = useConfigStore.getState();
   assert.deepEqual(formValues.dnsPolicy, defaultDnsPolicy);
 });
+
+test("shows the QUIC privacy notice only when it applies and risk notices are enabled", async () => {
+  stubStorage();
+  const { selectShowQuicPrivacyRisk, useConfigStore } = await import("../src/client/stores/config-store");
+  const { updateFormValues, setIgnoreRiskHighlight } = useConfigStore.getState();
+  const isNoticeVisible = () => selectShowQuicPrivacyRisk(useConfigStore.getState());
+
+  updateFormValues({ quic: false });
+  assert.equal(isNoticeVisible(), false);
+
+  updateFormValues({ dnsPolicy: { ...defaultDnsPolicy, nameserver: "direct" } });
+  assert.equal(isNoticeVisible(), true);
+
+  setIgnoreRiskHighlight(true);
+  assert.equal(isNoticeVisible(), false);
+
+  setIgnoreRiskHighlight(false);
+  updateFormValues({ convert: false });
+  assert.equal(isNoticeVisible(), false);
+
+  updateFormValues({ convert: true, quic: true });
+  assert.equal(isNoticeVisible(), false);
+});

@@ -15,8 +15,20 @@ export interface ConfigFormValues {
 
 interface ConfigState {
   formValues: ConfigFormValues;
+  ignoreRiskHighlight: boolean;
   updateFormValues: (changes: Partial<ConfigFormValues>) => void;
+  setIgnoreRiskHighlight: (ignore: boolean) => void;
   completeGuide: (dnsPolicy?: DNSPolicy) => void;
+}
+
+/** 判断是否应提示按 IP 分流时主动解析域名带来的 DNS 隐私风险。 */
+export function selectShowDnsPrivacyRisk({ formValues, ignoreRiskHighlight }: ConfigState) {
+  return !ignoreRiskHighlight && formValues.convert && formValues.dnsPolicy.rules === "always-resolve";
+}
+
+/** 判断是否应提示使用国内 DNS 时，QUIC 连接可能触发本地 DNS 查询。 */
+export function selectShowQuicPrivacyRisk({ formValues, ignoreRiskHighlight }: ConfigState) {
+  return !ignoreRiskHighlight && formValues.convert && formValues.dnsPolicy.nameserver === "direct" && !formValues.quic;
 }
 
 export const useConfigStore = create<ConfigState>()((set, get) => {
@@ -33,9 +45,11 @@ export const useConfigStore = create<ConfigState>()((set, get) => {
       rate: "",
       filter: "",
     },
+    ignoreRiskHighlight: false,
     updateFormValues: (changes) => {
       set((state) => ({ formValues: { ...state.formValues, ...changes } }));
     },
+    setIgnoreRiskHighlight: (ignoreRiskHighlight) => set({ ignoreRiskHighlight }),
     completeGuide: (dnsPolicy) => {
       if (dnsPolicy) {
         get().updateFormValues({ dnsPolicy });
