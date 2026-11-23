@@ -2,30 +2,23 @@ import { useState } from "react";
 import { useTheme } from "next-themes";
 import { Github, KeyRound, Monitor, Moon, Sun } from "lucide-react";
 import { Link } from "react-router-dom";
+import GlideSelect from "@/client/components/GlideSelect";
 import { Button } from "@/client/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/client/components/ui/dropdown-menu";
 import { TokenManagementDialog } from "@/client/components/TokenManagementDialog";
 import wordmarkText from "./wordmark-text.json";
 import "./header.css";
 
 const themeOptions = [
-  { value: "system", label: "跟随系统", icon: Monitor },
-  { value: "light", label: "浅色", icon: Sun },
-  { value: "dark", label: "深色", icon: Moon },
+  { value: "system", label: "跟随系统", icon: <Monitor className="size-[18px] shrink-0" aria-hidden="true" /> },
+  { value: "light", label: "浅色", icon: <Sun className="size-[18px] shrink-0" aria-hidden="true" /> },
+  { value: "dark", label: "深色", icon: <Moon className="size-[18px] shrink-0" aria-hidden="true" /> },
 ];
 
 export function AppHeader() {
   const { theme, setTheme } = useTheme();
   const [tokenDialogOpen, setTokenDialogOpen] = useState(false);
 
-  const currentTheme = themeOptions.find(({ value }) => value === theme) ?? themeOptions[0];
-  const ThemeIcon = currentTheme.icon;
+  const currentTheme = themeOptions.find(({ value }) => value === theme)?.value ?? themeOptions[0].value;
 
   return (
     <header className="sticky top-0 z-10">
@@ -57,28 +50,15 @@ export function AppHeader() {
               <Github className="size-[18px]" aria-hidden="true" />
             </a>
           </Button>
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="切换主题"
-                className="motion-reduce:transition-none sm:size-10"
-              >
-                <ThemeIcon className="size-[18px]" aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="motion-reduce:animate-none">
-              <DropdownMenuRadioGroup aria-label="主题" value={currentTheme.value} onValueChange={setTheme}>
-                {themeOptions.map(({ value, label, icon: Icon }) => (
-                  <DropdownMenuRadioItem key={value} value={value}>
-                    <Icon aria-hidden="true" />
-                    {label}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <GlideSelect
+            ariaLabel="切换主题"
+            options={themeOptions}
+            value={currentTheme}
+            onChange={setTheme}
+            iconOnly
+            align="right"
+            menuWidth={144}
+          />
         </div>
       </div>
       <TokenManagementDialog open={tokenDialogOpen} onOpenChange={setTokenDialogOpen} />

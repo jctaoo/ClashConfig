@@ -1,6 +1,6 @@
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
-import { AppHeader } from "@/client/components/header";
+import { AppHeader } from "@/client/components/AppHeader";
 import { TechnicalGrid } from "@/client/components/TechnicalGrid";
 import { Toaster } from "@/client/components/ui/sonner";
 import { setupGuidePath } from "@/client/lib/setup-guide";

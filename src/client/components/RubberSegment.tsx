@@ -10,7 +10,15 @@ import React, {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { animate, cancelFrame, frame, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
+import {
+  animate,
+  cancelFrame,
+  frame,
+  useMotionValue,
+  useReducedMotion,
+  useTransform,
+  type MotionValue,
+} from "motion/react";
 import * as m from "motion/react-m";
 
 export type RubberSegmentSize = "sm" | "md" | "lg";
@@ -37,6 +45,7 @@ export interface RubberSegmentProps {
   disabled?: boolean;
   className?: string;
   "aria-label"?: string;
+  "aria-describedby"?: string;
 }
 
 type Slot = { l: number; r: number };
@@ -111,6 +120,7 @@ const RubberSegment: React.FC<RubberSegmentProps> = ({
   disabled = false,
   className = "",
   "aria-label": ariaLabel = "Segmented control",
+  "aria-describedby": ariaDescribedBy,
 }) => {
   const list = items.map((item) => (typeof item === "string" ? { value: item, label: item } : item));
   const [inner, setInner] = useState<string | undefined>(defaultValue ?? list[0]?.value);
@@ -384,6 +394,7 @@ const RubberSegment: React.FC<RubberSegmentProps> = ({
       ref={trackRef}
       role="radiogroup"
       aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
       aria-disabled={disabled || undefined}
       data-equal={equalSlots ? "" : undefined}
       data-draggable={draggable && !disabled ? "" : undefined}

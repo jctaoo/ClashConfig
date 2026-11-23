@@ -18,5 +18,7 @@
     "lib": "@/client/lib",
     "hooks": "@/client/hooks"
   },
-  "registries": {}
+  "registries": {
+    "@animate-ui": "https://animate-ui.com/r/{name}.json"
+  }
 }
