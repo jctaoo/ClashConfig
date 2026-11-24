@@ -1,8 +1,8 @@
 import { useState, type Ref } from "react";
 import { Input } from "@/client/components/ui/input";
 import { Label } from "@/client/components/ui/label";
-import { useConfigStore } from "@/client/stores/config-store";
 import { parseSubscriptionAddress } from "@/client/lib/subscription-link";
+import { useConfigStore } from "@/client/stores/config-store";
 
 export function SubscriptionInputPanel({ inputRef }: { inputRef?: Ref<HTMLInputElement> }) {
   const subUrl = useConfigStore((state) => state.formValues.subUrl);

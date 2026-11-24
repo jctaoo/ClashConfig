@@ -54,7 +54,7 @@ export function SubscriptionImportPanel() {
 
   return (
     <>
-      <div className="min-w-0 lg:sticky lg:top-21 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+      <div className="min-w-0">
         <h2 id="result-title" className="mb-2 text-sm leading-5 font-bold text-muted-foreground">
           导入订阅
         </h2>
