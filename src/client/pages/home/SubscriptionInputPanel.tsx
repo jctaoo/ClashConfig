@@ -1,29 +1,24 @@
-import type { Ref } from "react";
-import { Link2 } from "lucide-react";
+import { useState, type Ref } from "react";
 import { Input } from "@/client/components/ui/input";
 import { Label } from "@/client/components/ui/label";
 import { useConfigStore } from "@/client/stores/config-store";
+import { parseSubscriptionAddress } from "@/client/lib/subscription-link";
 
 export function SubscriptionInputPanel({ inputRef }: { inputRef?: Ref<HTMLInputElement> }) {
   const subUrl = useConfigStore((state) => state.formValues.subUrl);
   const updateFormValues = useConfigStore((state) => state.updateFormValues);
+  const [validationRevealed, setValidationRevealed] = useState(() => subUrl.trim() !== "");
+  const showAddressError = validationRevealed && parseSubscriptionAddress(subUrl).status === "invalid";
 
   return (
-    <section aria-labelledby="subscription-title" className="workspace-panel subscription-panel p-5 sm:p-6">
-      <div className="flex items-center gap-3">
-        <span className="workspace-icon">
-          <Link2 aria-hidden="true" />
-        </span>
-        <h2 id="subscription-title" className="text-lg font-semibold">
-          原始订阅
-        </h2>
-      </div>
-      <Label htmlFor="sub" className="mt-5 mb-2">
-        订阅地址
+    <div className="min-w-0">
+      <Label htmlFor="sub" className="mb-2 leading-5 font-bold text-muted-foreground">
+        原始订阅地址
       </Label>
       <Input
         ref={inputRef}
         id="sub"
+        variant="filled"
         inputMode="url"
         autoComplete="off"
         autoCapitalize="none"
@@ -31,8 +26,17 @@ export function SubscriptionInputPanel({ inputRef }: { inputRef?: Ref<HTMLInputE
         placeholder="https://example.com/subscription"
         value={subUrl}
         onChange={(event) => updateFormValues({ subUrl: event.target.value })}
-        className="h-12 rounded-xl border-primary/35 bg-background px-3.5"
+        onBlur={() => setValidationRevealed(true)}
+        onPaste={() => setValidationRevealed(true)}
+        aria-invalid={showAddressError || undefined}
+        aria-describedby={showAddressError ? "sub-error" : undefined}
+        className="h-11 rounded-lg border-border bg-card shadow-xs dark:bg-card"
       />
-    </section>
+      {showAddressError && (
+        <p id="sub-error" className="mt-2 text-sm leading-relaxed text-destructive">
+          请粘贴完整的订阅地址。
+        </p>
+      )}
+    </div>
   );
 }

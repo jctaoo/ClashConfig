@@ -1,8 +1,29 @@
 @reference "../../index.css";
 
+@keyframes workspace-tab-enter {
+  from {
+    opacity: 0.78;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @layer components {
   .workspace-panel {
     @apply rounded-2xl border bg-card text-card-foreground shadow-xs;
+  }
+
+  .workspace-panel-heading {
+    @apply -mt-1 flex items-center gap-2 text-sm leading-5 font-medium text-muted-foreground;
+  }
+
+  .workspace-panel-heading > svg {
+    @apply size-4 shrink-0;
+  }
+
+  .workspace-setting-item {
+    @apply flex min-h-14 min-w-0 items-center justify-between gap-3;
   }
 
   .subscription-panel:focus-within {
@@ -11,13 +32,5 @@
 
   .workspace-segment {
     --rs-focus: var(--ring);
-  }
-
-  .workspace-icon {
-    @apply grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary;
-  }
-
-  .workspace-icon > svg {
-    @apply size-5;
   }
 }
