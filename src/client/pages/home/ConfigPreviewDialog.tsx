@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CircleAlert, LoaderCircle } from "lucide-react";
+import { CircleAlert, Eye, LoaderCircle } from "lucide-react";
 import Editor from "@monaco-editor/react";
 import { Alert, AlertDescription, AlertTitle } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
@@ -10,15 +10,10 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/client/components/ui/dialog";
 import { Label } from "@/client/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/client/components/ui/select";
-
-interface ConfigPreviewDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  url: string;
-}
 
 // 常见的 Clash 客户端 User-Agent
 const USER_AGENTS = [
@@ -149,11 +144,18 @@ function PreviewContent({ url, userAgent }: { url: string; userAgent: string }) 
   );
 }
 
-export function ConfigPreviewDialog({ open, onOpenChange, url }: ConfigPreviewDialogProps) {
+export function ConfigPreviewDialog({ url }: { url: string }) {
+  const [open, setOpen] = useState(false);
   const [userAgent, setUserAgent] = useState(USER_AGENTS[0].value);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline" className="h-11 flex-1 text-muted-foreground lg:h-8" disabled={!url}>
+          <Eye className="size-3.5" aria-hidden="true" />
+          预览配置
+        </Button>
+      </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 sm:max-w-4xl sm:p-6">
         <DialogHeader className="text-left">
           <DialogTitle>配置预览</DialogTitle>

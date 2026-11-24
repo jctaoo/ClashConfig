@@ -4,8 +4,7 @@ import { setupGuidePath } from "@/client/lib/setup-guide";
 import { selectShowDnsPrivacyRisk, selectShowQuicPrivacyRisk, useConfigStore } from "@/client/stores/config-store";
 import { ConfigForm } from "./ConfigForm";
 import { HomePageHeading } from "./HomePageHeading";
-import { SubscriptionImportPanel } from "./SubscriptionImportPanel";
-import { SubscriptionInputPanel } from "./SubscriptionInputPanel";
+import { SubscriptionImport } from "./SubscriptionImport";
 import "./home-page.css";
 
 export type HomeFocusTarget = "subscription" | "guide-button";
@@ -29,10 +28,7 @@ export function HomePage() {
           onOpenGuide={() => navigate(setupGuidePath)}
           guideButtonRef={focus === "guide-button" ? focusControl : undefined}
         />
-        <SubscriptionInputPanel inputRef={focus === "subscription" ? focusControl : undefined} />
-        <div className="min-w-0 lg:sticky lg:top-21 lg:col-start-2 lg:row-span-2 lg:row-start-2">
-          <SubscriptionImportPanel />
-        </div>
+        <SubscriptionImport inputRef={focus === "subscription" ? focusControl : undefined} />
         <div className="mt-2 min-w-0">
           <ConfigForm />
         </div>
