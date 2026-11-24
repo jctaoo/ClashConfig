@@ -14,6 +14,7 @@ function readThemeColors(root: HTMLElement) {
   }
 
   return {
+    chart2: toHex("--chart-2"),
     primary: toHex("--primary"),
     primaryForeground: toHex("--primary-foreground"),
     ring: toHex("--ring"),

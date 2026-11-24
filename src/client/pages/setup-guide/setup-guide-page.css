@@ -3,7 +3,7 @@
 @layer components {
   .setup-guide {
     --guide-accent: var(--primary);
-    --guide-accent-hover: color-mix(in srgb, var(--guide-accent) 86%, var(--foreground));
+    --guide-accent-hover: color-mix(in srgb, var(--guide-accent) 95%, var(--card));
     --guide-accent-foreground: var(--primary-foreground);
     --guide-tint: color-mix(in srgb, var(--guide-accent) 7%, var(--card));
   }
@@ -11,6 +11,10 @@
   .setup-guide[data-risk="true"] {
     --guide-accent: var(--warning);
     --guide-accent-foreground: var(--warning-foreground);
+  }
+
+  .guide-background {
+    mask-image: linear-gradient(#000 46%, transparent);
   }
 
   .guide-emblem {

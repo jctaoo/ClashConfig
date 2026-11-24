@@ -1,21 +1,28 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useTheme } from "next-themes";
+import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
+import GradientASCII from "@/client/components/GradientASCII";
 import PixelCard from "@/client/components/PixelCard";
 import { RiskBackground } from "@/client/components/RiskBackground";
 import StarBorder from "@/client/components/StarBorder";
-import { TechnicalGrid } from "@/client/components/TechnicalGrid";
 import { Button } from "@/client/components/ui/button";
+import { Input } from "@/client/components/ui/input";
 import { useCanvasThemeColors } from "@/client/lib/canvas-theme-colors";
 import { useConfigStore } from "@/client/stores/config-store";
 import { useSetupGuideStore } from "@/client/stores/setup-guide-store";
 import type { HomeFocusTarget } from "../home/HomePage";
 import {
+  getGuideStepAction,
+  getReachableGuideStep,
+  getSelectedNameserver,
   guideActionLabels,
   guideSteps,
   initialGuideStep,
+  isGuideStepId,
   type GuideOption,
+  type GuideStep,
   type GuideStepId,
 } from "./setup-guide-steps";
 import "./setup-guide-page.css";
@@ -91,31 +98,66 @@ function GuideChoices({
 
 export function SetupGuidePage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigationState: unknown = useLocation().state;
   const firstVisit = useSetupGuideStore((state) => state.completion === null);
   const completeGuide = useConfigStore((state) => state.completeGuide);
+  const updateFormValues = useConfigStore((state) => state.updateFormValues);
+  const { resolvedTheme } = useTheme();
   const themeColors = useCanvasThemeColors();
-  const [step, setStep] = useState<GuideStepId>(initialGuideStep);
   const [backwards, setBackwards] = useState(false);
+  const [subscriptionUrl, setSubscriptionUrl] = useState(() => useConfigStore.getState().formValues.subUrl);
   const [selections, setSelections] = useState<Partial<Record<GuideStepId, string>>>({});
   const questionRef = useRef<HTMLHeadingElement>(null);
 
-  const { title, icon: StepIcon, accent, intro, previousStep, unselectedAction, options } = guideSteps[step];
+  const stepParam = searchParams.get("step") ?? undefined;
+  const requestedStep = isGuideStepId(stepParam) ? stepParam : initialGuideStep;
+  const step = getReachableGuideStep(requestedStep, selections);
+  const needsRedirect = step !== stepParam;
+  const currentStep: GuideStep = guideSteps[step];
+  const { title, icon: StepIcon, accent, intro } = currentStep;
+  const choiceStep = currentStep.kind === "choice" ? currentStep : undefined;
   const selectedValue = selections[step];
-  const action = options.find(({ value }) => value === selectedValue)?.action;
-  const nameserver = guideSteps.usage.options.find(({ value }) => value === selections.usage)?.value;
+  const selectedChoice = choiceStep?.options.find(({ value }) => value === selectedValue);
+  const action =
+    currentStep.kind === "input"
+      ? getGuideStepAction(currentStep)
+      : selectedChoice && getGuideStepAction(currentStep, selectedChoice);
+  const actionLabel = guideActionLabels[action?.type ?? choiceStep?.unselectedAction ?? "next"];
+  const nameserver = getSelectedNameserver(selections.usage);
   const nameserverNote = nameserver && intro?.notesByNameserver?.[nameserver];
   const warning = accent === "warning";
   const effectColor = themeColors?.[accent];
   const effectForeground = themeColors?.[`${accent}Foreground`];
 
   useEffect(() => {
+    if (needsRedirect) {
+      return;
+    }
+
     questionRef.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
-  }, [step]);
+  }, [needsRedirect, step]);
 
-  function goToStep(target: GuideStepId, direction: "back" | "forward") {
-    setBackwards(direction === "back");
-    setStep(target);
+  function getStepSearchParams(target: GuideStepId) {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("step", target);
+    return nextParams;
+  }
+
+  function goBack() {
+    setBackwards(true);
+    if (
+      typeof navigationState === "object" &&
+      navigationState !== null &&
+      "fromGuide" in navigationState &&
+      navigationState.fromGuide === true
+    ) {
+      navigate(-1);
+      return;
+    }
+
+    setSearchParams(getStepSearchParams(initialGuideStep), { replace: true });
   }
 
   function selectOption(value: string) {
@@ -136,13 +178,15 @@ export function SetupGuidePage() {
     returnHome("guide-button");
   }
 
-  function goForward() {
+  function goForward(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     if (!action) {
       return;
     }
 
     if (action.type === "next") {
-      goToStep(action.step, "forward");
+      setBackwards(false);
+      setSearchParams(getStepSearchParams(action.step), { state: { fromGuide: true } });
       return;
     }
 
@@ -150,9 +194,14 @@ export function SetupGuidePage() {
       return;
     }
 
+    updateFormValues({ subUrl: subscriptionUrl.trim() });
     completeGuide({ nameserver, rules: action.rules });
     returnHome("subscription");
     toast.success("已应用引导设置");
+  }
+
+  if (needsRedirect) {
+    return <Navigate to={`?${getStepSearchParams(step)}`} replace />;
   }
 
   return (
@@ -162,8 +211,24 @@ export function SetupGuidePage() {
       data-risk={warning}
     >
       <RiskBackground visible={warning} />
-      <TechnicalGrid className="h-[52dvh]" warning={warning} />
-      <div className="w-full max-w-3xl">
+      <div className="guide-background pointer-events-none absolute inset-x-0 top-0 -z-10 h-[52dvh]" aria-hidden="true">
+        {effectColor && themeColors?.chart2 && (
+          <GradientASCII
+            colors={warning ? [effectColor, themeColors.primary ?? effectColor] : [effectColor, themeColors.chart2]}
+            cellSize={14}
+            gradientOpacity={0.16}
+            glyphOpacity={0.45}
+            glow={0.1}
+            flicker={0}
+            speed={0.2}
+            clickEffect="none"
+            intro={false}
+            lightMode={resolvedTheme === "light"}
+            dpr={1}
+          />
+        )}
+      </div>
+      <form className="w-full max-w-3xl" onSubmit={goForward}>
         <div className="guide-step" key={step} data-backwards={backwards}>
           <div className="guide-emblem mx-auto mb-5 grid size-12 place-items-center rounded-full border sm:mb-6 sm:size-14">
             <StepIcon className="size-6 sm:size-7" aria-hidden="true" />
@@ -177,13 +242,28 @@ export function SetupGuidePage() {
               {nameserverNote && <p className="text-sm sm:text-base">{nameserverNote}</p>}
             </div>
           )}
-          <GuideChoices
-            step={step}
-            options={options}
-            selected={selectedValue}
-            onSelect={selectOption}
-            color={effectColor}
-          />
+          {choiceStep ? (
+            <GuideChoices
+              step={step}
+              options={choiceStep.options}
+              selected={selectedValue}
+              onSelect={selectOption}
+              color={effectColor}
+            />
+          ) : (
+            <Input
+              type="url"
+              variant="filled"
+              aria-label="订阅链接"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="https://example.com/subscription"
+              value={subscriptionUrl}
+              onChange={(event) => setSubscriptionUrl(event.target.value)}
+              className="mx-auto mt-6 h-12 max-w-xl rounded-xl px-3.5 sm:mt-8"
+            />
+          )}
         </div>
 
         <div className="mt-6 flex flex-col items-center gap-2 sm:mt-8">
@@ -201,24 +281,24 @@ export function SetupGuidePage() {
             clickPulse={false}
             idleAnimation={false}
             disabled={!action}
-            onClick={goForward}
+            type="submit"
           >
-            {guideActionLabels[action?.type ?? unselectedAction]}
+            {actionLabel}
             <ArrowRight className="size-4" aria-hidden="true" />
           </StarBorder>
           <div className="flex flex-wrap justify-center gap-1">
-            {previousStep && (
-              <Button variant="ghost" className="h-11 rounded-full" onClick={() => goToStep(previousStep, "back")}>
+            {step !== initialGuideStep && (
+              <Button type="button" variant="ghost" className="h-11 rounded-full" onClick={goBack}>
                 <ArrowLeft aria-hidden="true" />
                 上一步
               </Button>
             )}
-            <Button variant="ghost" className="h-11 rounded-full" onClick={exitGuide}>
+            <Button type="button" variant="ghost" className="h-11 rounded-full" onClick={exitGuide}>
               {firstVisit ? "跳过引导" : "返回主页"}
             </Button>
           </div>
         </div>
-      </div>
+      </form>
     </main>
   );
 }
