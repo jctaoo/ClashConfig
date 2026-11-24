@@ -20,19 +20,19 @@ export function HomePage() {
   const showRisk = useConfigStore((state) => selectShowDnsPrivacyRisk(state) || selectShowQuicPrivacyRisk(state));
 
   return (
-    <>
+    <main className="mx-auto grid w-full max-w-6xl min-w-0 items-start gap-4 pt-7 pb-12 sm:gap-5 sm:px-8 sm:pt-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_auto_1fr] lg:pt-12">
       <RiskBackground visible={showRisk} animate />
-      <div className="grid min-w-0 items-start gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_auto_1fr]">
+      <div className="grid min-w-0 gap-4 px-4 sm:contents">
         <HomePageHeading
           className="mb-2 lg:col-span-2"
           onOpenGuide={() => navigate(setupGuidePath)}
           guideButtonRef={focus === "guide-button" ? focusControl : undefined}
         />
         <SubscriptionImport inputRef={focus === "subscription" ? focusControl : undefined} />
-        <div className="mt-2 min-w-0">
-          <ConfigForm />
-        </div>
       </div>
-    </>
+      <div className="mt-2 min-w-0">
+        <ConfigForm />
+      </div>
+    </main>
   );
 }

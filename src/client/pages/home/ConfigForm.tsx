@@ -1,5 +1,6 @@
 import { ListFilter, Settings2, ShieldCheck } from "lucide-react";
 import { LazyMotion, domAnimation } from "motion/react";
+import type { FocusEvent } from "react";
 import { Button as AnimatedButton } from "@/client/components/animate-ui/primitives/buttons/button";
 import { Label } from "@/client/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
@@ -18,6 +19,12 @@ const settingsTabs = [
 
 const optimizationDescription = "开启后应用下方的优化设置。关闭后保留原始配置，仅生成订阅链接。";
 
+function revealFocusedTab({ currentTarget: scroller, target: tab }: FocusEvent<HTMLDivElement>) {
+  if (scroller.scrollWidth > scroller.clientWidth && tab.matches(":focus-visible")) {
+    tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+}
+
 export function ConfigForm() {
   const convert = useConfigStore((state) => state.formValues.convert);
   const updateFormValues = useConfigStore((state) => state.updateFormValues);
@@ -25,28 +32,10 @@ export function ConfigForm() {
   return (
     <LazyMotion features={domAnimation} strict>
       <Tabs defaultValue={settingsTabs[0].value} className="min-w-0">
-        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
-          <TabsList
-            aria-label="优化设置"
-            className="h-auto min-w-0 flex-1 flex-wrap justify-start gap-2 rounded-none bg-transparent p-0"
-          >
-            {settingsTabs.map(({ value, label, Icon }) => (
-              <TabsTrigger
-                key={value}
-                value={value}
-                asChild
-                className="h-9 flex-none rounded-full border-border bg-card px-4 text-muted-foreground focus-visible:ring-inset data-[state=active]:border-border data-[state=active]:bg-secondary data-[state=active]:text-primary data-[state=active]:shadow-none data-[state=inactive]:hover:bg-accent data-[state=inactive]:hover:text-accent-foreground motion-safe:transition-colors dark:data-[state=active]:border-border dark:data-[state=active]:bg-secondary dark:data-[state=active]:text-primary pointer-coarse:h-11"
-              >
-                <AnimatedButton hoverScale={1} tapScale={0.97}>
-                  <Icon aria-hidden="true" />
-                  {label}
-                </AnimatedButton>
-              </TabsTrigger>
-            ))}
-          </TabsList>
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row-reverse sm:items-start sm:gap-4">
           <Tooltip>
             <TooltipTrigger asChild>
-              <div className="inline-flex h-9 shrink-0 items-center gap-2 self-end sm:self-start pointer-coarse:h-11">
+              <div className="inline-flex h-9 shrink-0 items-center gap-2 self-end max-sm:me-4 sm:self-start pointer-coarse:h-11">
                 <Label
                   htmlFor="configuration-mode"
                   className="w-18 cursor-pointer justify-end leading-4 whitespace-nowrap text-muted-foreground"
@@ -69,12 +58,35 @@ export function ConfigForm() {
           <p id="configuration-mode-description" className="sr-only">
             {optimizationDescription}
           </p>
+          <div
+            className="min-w-0 max-sm:overflow-x-auto max-sm:scroll-px-4 max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden sm:flex-1"
+            onFocus={revealFocusedTab}
+          >
+            <TabsList
+              aria-label="优化设置"
+              className="flex h-auto w-max justify-start gap-2 rounded-none bg-transparent p-0 max-sm:px-4 sm:max-w-full sm:flex-wrap"
+            >
+              {settingsTabs.map(({ value, label, Icon }) => (
+                <TabsTrigger
+                  key={value}
+                  value={value}
+                  asChild
+                  className="h-9 flex-none rounded-full border-border bg-card px-4 text-muted-foreground focus-visible:ring-inset data-[state=active]:border-border data-[state=active]:bg-secondary data-[state=active]:text-primary data-[state=active]:shadow-none data-[state=inactive]:hover:bg-accent data-[state=inactive]:hover:text-accent-foreground motion-safe:transition-colors dark:data-[state=active]:border-border dark:data-[state=active]:bg-secondary dark:data-[state=active]:text-primary pointer-coarse:h-11"
+                >
+                  <AnimatedButton hoverScale={1} tapScale={0.97}>
+                    <Icon aria-hidden="true" />
+                    {label}
+                  </AnimatedButton>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
         </div>
         {settingsTabs.map(({ value, Panel }) => (
           <TabsContent
             key={value}
             value={value}
-            className="workspace-panel min-w-0 px-5 py-3 focus-visible:outline-2 focus-visible:outline-ring sm:px-6 sm:py-4"
+            className="workspace-panel min-w-0 px-5 py-3 focus-visible:outline-2 focus-visible:outline-ring max-sm:mx-4 sm:px-6 sm:py-4"
           >
             <fieldset
               disabled={!convert}

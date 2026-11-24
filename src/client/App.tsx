@@ -18,9 +18,7 @@ function Layout() {
     <div className="relative isolate min-h-dvh w-full">
       <TechnicalGrid className="h-[50dvh]" />
       <AppHeader />
-      <main className="mx-auto w-full max-w-6xl px-4 pt-7 pb-12 sm:px-8 sm:pt-10 lg:pt-12">
-        <Outlet />
-      </main>
+      <Outlet />
     </div>
   );
 }
