@@ -21,7 +21,7 @@ export function AppHeader() {
   const currentTheme = themeOptions.find(({ value }) => value === theme)?.value ?? themeOptions[0].value;
 
   return (
-    <header className="sticky top-0 z-10">
+    <header className="sticky top-0 z-10 max-sm:border-b max-sm:border-border max-sm:bg-background">
       <div className="mx-auto flex h-12 max-w-6xl items-center justify-between gap-1 px-3 sm:gap-4 sm:px-8">
         <Link
           to="/"
@@ -33,12 +33,12 @@ export function AppHeader() {
         <div role="group" aria-label="站点工具" className="flex items-center gap-0.5 text-muted-foreground sm:gap-1">
           <Button
             variant="ghost"
-            size="lg"
+            size="icon"
             onClick={() => setTokenDialogOpen(true)}
-            className="gap-1.5 has-[>svg]:px-1.5 motion-reduce:transition-none sm:has-[>svg]:px-3"
+            className="gap-1.5 motion-reduce:transition-none sm:h-10 sm:w-auto sm:px-3"
           >
             <KeyRound className="size-[18px]" aria-hidden="true" />
-            管理 Token
+            <span className="sr-only sm:not-sr-only">管理 Token</span>
           </Button>
           <Button variant="ghost" size="icon" className="motion-reduce:transition-none sm:size-10" asChild>
             <a
