@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import PixelCard from "@/client/components/PixelCard";
+import { RiskBackground } from "@/client/components/RiskBackground";
 import StarBorder from "@/client/components/StarBorder";
 import { TechnicalGrid } from "@/client/components/TechnicalGrid";
 import { Button } from "@/client/components/ui/button";
@@ -160,6 +161,7 @@ export function SetupGuidePage() {
       aria-labelledby="guide-question"
       data-risk={warning}
     >
+      <RiskBackground visible={warning} />
       <TechnicalGrid className="h-[52dvh]" warning={warning} />
       <div className="w-full max-w-3xl">
         <div className="guide-step" key={step} data-backwards={backwards}>

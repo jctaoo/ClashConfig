@@ -11,9 +11,6 @@
   .setup-guide[data-risk="true"] {
     --guide-accent: var(--warning);
     --guide-accent-foreground: var(--warning-foreground);
-    background:
-      radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--guide-accent) 11%, transparent), transparent 66%),
-      var(--background);
   }
 
   .guide-emblem {

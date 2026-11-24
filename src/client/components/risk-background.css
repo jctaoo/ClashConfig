@@ -1,0 +1,5 @@
+.risk-background {
+  background:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--warning) 11%, transparent), transparent 66%),
+    var(--background);
+}
