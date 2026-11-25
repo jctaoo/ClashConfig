@@ -872,33 +872,41 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
       aria-label="DNS 策略路径演示"
       aria-describedby={resultId}
       aria-disabled={disabled || undefined}
-      className={cn("relative mt-4 min-w-0", disabled && "opacity-55")}
+      className={cn("relative mt-7 min-w-0 sm:mt-8", disabled && "opacity-55")}
     >
-      <div className="dns-stage-bay relative overflow-hidden rounded-xl border border-border/80">
-        {/* Balanced radial focal tint shifting smoothly with active route & DNS tower */}
-        <div className="dns-stage-ambient" data-layer="proxy" style={{ opacity: isProxyActive ? 1 : 0 }} aria-hidden="true" />
-        <div className="dns-stage-ambient" data-layer="direct" style={{ opacity: isDirectActive ? 1 : 0 }} aria-hidden="true" />
+      {/* Whisper-soft feathered hairline separating config controls from the live visualizer */}
+      <div
+        className="pointer-events-none mb-6 h-px w-full bg-gradient-to-r from-transparent via-border/75 to-transparent sm:mb-7"
+        aria-hidden="true"
+      />
+
+      <div className="dns-stage-bay relative">
+        {/* Soft radial focal tint spreading smoothly across the stage without hard rectangular edges */}
         <div
-          className="dns-stage-ambient"
-          data-layer="dns-direct"
-          style={{ opacity: isDnsEngaged && localDnsTone === "direct" ? 1 : 0 }}
+          className="pointer-events-none absolute -inset-x-5 -top-10 -bottom-6 overflow-hidden rounded-2xl sm:-inset-x-6"
           aria-hidden="true"
-        />
-        <div
-          className="dns-stage-ambient"
-          data-layer="dns-caution"
-          style={{ opacity: isDnsEngaged && localDnsTone === "caution" ? 1 : 0 }}
-          aria-hidden="true"
-        />
-        <div
-          className="dns-stage-ambient"
-          data-layer="dns-leak"
-          style={{ opacity: isDnsEngaged && localDnsTone === "leak" ? 1 : 0 }}
-          aria-hidden="true"
-        />
+        >
+          <div className="dns-stage-ambient" data-layer="proxy" style={{ opacity: isProxyActive ? 1 : 0 }} />
+          <div className="dns-stage-ambient" data-layer="direct" style={{ opacity: isDirectActive ? 1 : 0 }} />
+          <div
+            className="dns-stage-ambient"
+            data-layer="dns-direct"
+            style={{ opacity: isDnsEngaged && localDnsTone === "direct" ? 1 : 0 }}
+          />
+          <div
+            className="dns-stage-ambient"
+            data-layer="dns-caution"
+            style={{ opacity: isDnsEngaged && localDnsTone === "caution" ? 1 : 0 }}
+          />
+          <div
+            className="dns-stage-ambient"
+            data-layer="dns-leak"
+            style={{ opacity: isDnsEngaged && localDnsTone === "leak" ? 1 : 0 }}
+          />
+        </div>
 
         {/* Stage top bar: mechanism cue, animation-only site & fallback switches, and replay button */}
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 px-3.5 pt-2.5 pb-1 sm:px-4">
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pb-4 sm:pb-5">
           <div
             className="inline-flex min-w-0 items-center gap-2 rounded-full border border-border/75 bg-card/90 px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs"
             aria-live="polite"
@@ -1000,7 +1008,7 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
         </div>
 
         {/* Optical Stage (capped at 640px wide so SVG coordinates stay 1:1 with HTML station pills) */}
-        <div ref={stageRef} className="relative z-10 w-full px-1 sm:px-2">
+        <div ref={stageRef} className="relative z-10 w-full px-1 py-4 sm:px-2 sm:py-6">
           <div
             className="relative mx-auto w-full select-none"
             style={{
@@ -1597,7 +1605,7 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
         </div>
 
         {/* Single-sentence outcome bar with speed & quality indicator */}
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 bg-card/80 px-3.5 py-2.5 sm:px-4">
+        <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2.5 pt-3.5 pb-2 sm:mt-4 sm:pt-4 sm:pb-2.5">
           <div className="flex min-w-0 flex-1 items-start gap-2 sm:items-center">
             <ArrowRight
               className="mt-0.5 size-3.5 shrink-0 sm:mt-0"

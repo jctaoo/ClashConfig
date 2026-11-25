@@ -32,7 +32,7 @@ export function DnsDocs({ nameserver, rules }: DNSPolicy) {
   ];
 
   return (
-    <details className="group mt-4 border-t pt-1 text-sm text-muted-foreground">
+    <details className="group mt-5 border-t border-border/60 pt-1.5 text-sm text-muted-foreground">
       <summary className="flex min-h-9 w-fit cursor-pointer list-none items-center gap-1.5 rounded-md hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
         <ChevronDown className="size-4 motion-safe:transition-transform group-open:rotate-180" aria-hidden="true" />
         DNS 解析与分流细节

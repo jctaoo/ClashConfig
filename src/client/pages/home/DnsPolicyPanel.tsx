@@ -82,29 +82,36 @@ export function DnsPolicyPanel({ disabled }: { disabled: boolean }) {
   const { nameserver, rules } = dnsPolicy;
 
   return (
-    <>
-      <div className="@container grid min-w-0 gap-3">
-        <DnsChoices
-          label="默认 DNS"
-          options={dnsNameserverOptions}
-          labels={nameserverLabels}
-          value={nameserver}
-          description={nameserverDescriptions[nameserver]}
-          disabled={disabled}
-          onChange={(value) => updateFormValues({ dnsPolicy: { ...dnsPolicy, nameserver: value } })}
-        />
-        <DnsChoices
-          label="未命中域名规则"
-          options={dnsRuleOptions}
-          labels={ruleLabels}
-          value={rules}
-          description={ruleDescriptions[rules]}
-          disabled={disabled}
-          onChange={(value) => updateFormValues({ dnsPolicy: { ...dnsPolicy, rules: value } })}
-        />
+    <div className="relative min-w-0">
+      {/* Feathered dot-grid backdrop radiating from the animation region across the entire DNS card */}
+      <div
+        className="dns-card-dotfield pointer-events-none absolute -inset-x-5 -inset-y-3 rounded-2xl sm:-inset-x-6 sm:-inset-y-4"
+        aria-hidden="true"
+      />
+      <div className="relative z-10 min-w-0">
+        <div className="@container grid min-w-0 gap-3.5">
+          <DnsChoices
+            label="默认 DNS"
+            options={dnsNameserverOptions}
+            labels={nameserverLabels}
+            value={nameserver}
+            description={nameserverDescriptions[nameserver]}
+            disabled={disabled}
+            onChange={(value) => updateFormValues({ dnsPolicy: { ...dnsPolicy, nameserver: value } })}
+          />
+          <DnsChoices
+            label="未命中域名规则"
+            options={dnsRuleOptions}
+            labels={ruleLabels}
+            value={rules}
+            description={ruleDescriptions[rules]}
+            disabled={disabled}
+            onChange={(value) => updateFormValues({ dnsPolicy: { ...dnsPolicy, rules: value } })}
+          />
+        </div>
+        <DnsPolicyVisualizer nameserver={nameserver} rules={rules} disabled={disabled} />
+        <DnsDocs nameserver={nameserver} rules={rules} />
       </div>
-      <DnsPolicyVisualizer nameserver={nameserver} rules={rules} disabled={disabled} />
-      <DnsDocs nameserver={nameserver} rules={rules} />
-    </>
+    </div>
   );
 }

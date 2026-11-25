@@ -1,31 +1,49 @@
 @reference "../../index.css";
 
+/* Full-card feathered dot-grid emanating from the animation zone and fading softly toward all edges */
+.dns-card-dotfield {
+  --dns-dot: color-mix(in srgb, var(--border) 92%, var(--muted-foreground));
+
+  background-image: radial-gradient(circle, var(--dns-dot) 1.1px, transparent 1.1px);
+  background-size: 16px 16px;
+  opacity: 0.72;
+  -webkit-mask-image: radial-gradient(
+    ellipse 76% 68% at 50% 60%,
+    #000 22%,
+    rgb(0 0 0 / 0.52) 56%,
+    transparent 94%
+  );
+  mask-image: radial-gradient(
+    ellipse 76% 68% at 50% 60%,
+    #000 22%,
+    rgb(0 0 0 / 0.52) 56%,
+    transparent 94%
+  );
+}
+
+.dark .dns-card-dotfield {
+  --dns-dot: color-mix(in srgb, var(--border) 72%, var(--muted-foreground));
+  opacity: 0.58;
+}
+
 .dns-stage-bay {
   --dns-direct: var(--primary);
   --dns-proxy: var(--chart-5);
   --dns-caution: var(--warning);
   --dns-leak: var(--destructive);
   --dns-track-idle: color-mix(in srgb, var(--border) 88%, var(--muted-foreground));
-  --dns-bay-bg: color-mix(in srgb, var(--muted) 56%, var(--card));
-  --dns-dot: color-mix(in srgb, var(--border) 66%, transparent);
   --dns-casing-opacity: 0.14;
   --dns-ambient-strength: 8%;
   --dns-sheen-color: color-mix(in srgb, var(--white) 62%, transparent);
-
-  background-color: var(--dns-bay-bg);
-  background-image: radial-gradient(circle, var(--dns-dot) 1px, transparent 1px);
-  background-size: 16px 16px;
 }
 
 .dark .dns-stage-bay {
-  --dns-bay-bg: color-mix(in srgb, var(--background) 66%, var(--card));
-  --dns-dot: color-mix(in srgb, var(--border) 46%, transparent);
   --dns-casing-opacity: 0.22;
-  --dns-ambient-strength: 13%;
+  --dns-ambient-strength: 12%;
   --dns-sheen-color: color-mix(in srgb, var(--white) 22%, transparent);
 }
 
-/* Balanced radial focal tint behind active exit and DNS tower */
+/* Soft radial focal tint behind active exit and DNS tower, fading smoothly without edges */
 .dns-stage-ambient {
   pointer-events: none;
   position: absolute;
@@ -35,7 +53,7 @@
 
 .dns-stage-ambient[data-layer="proxy"] {
   background: radial-gradient(
-    ellipse 46% 52% at 86% 36%,
+    ellipse 44% 52% at 84% 42%,
     color-mix(in srgb, var(--dns-proxy) var(--dns-ambient-strength), transparent),
     transparent 70%
   );
@@ -43,7 +61,7 @@
 
 .dns-stage-ambient[data-layer="direct"] {
   background: radial-gradient(
-    ellipse 46% 52% at 86% 78%,
+    ellipse 44% 52% at 84% 74%,
     color-mix(in srgb, var(--dns-direct) var(--dns-ambient-strength), transparent),
     transparent 70%
   );
@@ -51,7 +69,7 @@
 
 .dns-stage-ambient[data-layer="dns-direct"] {
   background: radial-gradient(
-    ellipse 40% 42% at 47% 18%,
+    ellipse 38% 42% at 48% 24%,
     color-mix(in srgb, var(--dns-direct) var(--dns-ambient-strength), transparent),
     transparent 72%
   );
@@ -59,7 +77,7 @@
 
 .dns-stage-ambient[data-layer="dns-caution"] {
   background: radial-gradient(
-    ellipse 42% 44% at 47% 18%,
+    ellipse 40% 44% at 48% 24%,
     color-mix(in srgb, var(--dns-caution) calc(var(--dns-ambient-strength) + 2%), transparent),
     transparent 72%
   );
@@ -67,7 +85,7 @@
 
 .dns-stage-ambient[data-layer="dns-leak"] {
   background: radial-gradient(
-    ellipse 44% 46% at 47% 18%,
+    ellipse 42% 46% at 48% 24%,
     color-mix(in srgb, var(--dns-leak) calc(var(--dns-ambient-strength) + 3%), transparent),
     transparent 72%
   );
