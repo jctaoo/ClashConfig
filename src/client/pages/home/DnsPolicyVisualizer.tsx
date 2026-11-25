@@ -1776,7 +1776,7 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
               closed: { transition: { duration: prefersReducedMotion ? 0.14 : 0.24 } },
               open: {},
             }}
-            className="pointer-events-none absolute inset-x-[-14px] top-full z-30 overflow-hidden px-[14px] pt-2.5 pb-8"
+            className="dns-ticket-chute pointer-events-none absolute inset-x-0 top-full z-30 pt-3.5 pb-6"
             onPointerEnter={clearHoverTimer}
             onPointerLeave={handleStationLeave}
           >

@@ -212,12 +212,17 @@
 }
 
 /* Ticket-style inspection popover with transparent side notches and perforated seam */
+.dns-ticket-chute {
+  /* Clip only the top entry edge for the slide-out feed while leaving full room for drop-shadow fade */
+  clip-path: inset(0 -80px -80px -80px);
+}
+
 .dns-ticket-wrapper {
-  filter: drop-shadow(0 10px 22px hsl(222 45% 8% / 0.12)) drop-shadow(0 2px 6px hsl(222 45% 8% / 0.06));
+  filter: drop-shadow(0 8px 14px hsl(222 40% 12% / 0.08)) drop-shadow(0 2px 4px hsl(222 40% 12% / 0.05));
 }
 
 .dark .dns-ticket-wrapper {
-  filter: drop-shadow(0 14px 28px hsl(225 65% 4% / 0.45)) drop-shadow(0 3px 8px hsl(225 65% 4% / 0.3));
+  filter: drop-shadow(0 10px 18px hsl(225 65% 4% / 0.36)) drop-shadow(0 2px 6px hsl(225 65% 4% / 0.24));
 }
 
 .dns-ticket-seam {
