@@ -12,6 +12,7 @@ import {
   evaluateCubic,
   horizontalGeometry,
   type CubicCurve,
+  type DnsQueryStage,
   type FallbackExit,
   type Point2D,
   type SiteOrigin,
@@ -22,10 +23,11 @@ import {
 } from "./dns-policy-visualizer-data";
 import "./dns-policy-visualizer.css";
 
-type AnimationPhase = "settled" | "to-gate" | "probing-up" | "probing-down" | "to-dest";
+type AnimationPhase = "settled" | "to-gate" | "probing-up" | "probing-down" | "gate-beat" | "to-dest";
 
 const COMPACT_BREAKPOINT_PX = 472;
 const HOVER_CLOSE_DELAY_MS = 140;
+const GATE_BEAT_MS = 420;
 const COMET_TAIL_SPAN = 0.24;
 const COMET_TAIL_SAMPLES = 9;
 const PROBE_STREAK_FRACTION = 0.34;
@@ -102,13 +104,13 @@ function buildCometTailPath(
   };
 }
 
-function SpeedQualityBadge({ speedImpact, hasDnsLeak }: { speedImpact: SpeedImpact; hasDnsLeak: boolean }) {
+function SpeedQualityBadge({ speedImpact, exposed }: { speedImpact: SpeedImpact; exposed: boolean }) {
   return (
     <span
       data-tone={speedImpact.tone}
       className="dns-speed-pill inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap"
     >
-      {hasDnsLeak ? (
+      {exposed ? (
         <TriangleAlert className="size-3 shrink-0" aria-hidden="true" />
       ) : (
         <span className="inline-flex h-3 items-end gap-0.5" aria-hidden="true">
@@ -123,11 +125,13 @@ function SpeedQualityBadge({ speedImpact, hasDnsLeak }: { speedImpact: SpeedImpa
 }
 
 /**
- * Interactive single-shot optical routing animation balancing crisp unblurred vector rails,
- * vivid dual-filament motion trail, radar hub pulse, speed pacing cues, and specular node feedback.
+ * Interactive single-shot optical routing animation driven by the ordered `dnsStages` model,
+ * supporting zero, one, or two sequential DNS query rounds with crisp DrawSVG rails and ticket details.
  */
 export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: DnsPolicyVisualizerProps) {
-  const prefersReducedMotion = useReducedMotion() ?? false;
+  const motionReducedMotion = useReducedMotion() ?? false;
+  const [mediaReducedMotion, setMediaReducedMotion] = useState(false);
+  const prefersReducedMotion = motionReducedMotion || mediaReducedMotion;
   const stageRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -160,6 +164,8 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
   const [siteOrigin, setSiteOrigin] = useState<SiteOrigin>("domestic");
   const [fallbackExit, setFallbackExit] = useState<FallbackExit>("proxy");
   const [phase, setPhase] = useState<AnimationPhase>("settled");
+  const [activeDnsStageIndex, setActiveDnsStageIndex] = useState<number | null>(null);
+  const [gateEvaluated, setGateEvaluated] = useState(true);
   const [replayCount, setReplayCount] = useState(0);
   const [confirmWaveKey, setConfirmWaveKey] = useState(0);
   const [hitStation, setHitStation] = useState<StationId | null>(null);
@@ -172,13 +178,29 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
   }, [fallbackExit, nameserver, rules, siteOrigin]);
 
   const geometry: StageGeometry = isCompact ? compactGeometry : horizontalGeometry;
-  const { usesLocalDns, localDnsTone, packetDestination, speedImpact, ipTagTone } = scene;
+  const { dnsStages, hasTwoStageDns, usesLocalDns, localDnsTone, packetDestination, speedImpact, resolvesByIp } = scene;
   const routesDirect = packetDestination === "direct";
-  const dnsAccent = toneToCssVar(localDnsTone);
-  const ipTagAccent = toneToCssVar(ipTagTone);
   const activeRouteAccent = routesDirect ? "var(--dns-direct)" : "var(--dns-proxy)";
 
-  // Core motion values driving packet core, probe bead, IP badge, and concentric ripples.
+  const activeStage: DnsQueryStage | null =
+    phase !== "settled" && activeDnsStageIndex !== null ? (dnsStages[activeDnsStageIndex] ?? null) : null;
+  const previewStage: DnsQueryStage | null =
+    phase === "to-gate" && dnsStages.length > 0 ? dnsStages[0] : null;
+  const displayedStage = activeStage ?? previewStage;
+
+  const displayedDnsTone: "direct" | "caution" | "leak" = displayedStage ? displayedStage.tone : localDnsTone;
+  const displayedDnsLabel = displayedStage ? displayedStage.towerLabel : scene.dnsLabel;
+  const displayedDnsSublabel = displayedStage ? displayedStage.towerSublabel : scene.dnsTowerSublabel;
+  const displayedStepBadge = hasTwoStageDns
+    ? displayedStage
+      ? `${displayedStage.step}/2`
+      : "×2"
+    : null;
+  const displayedMechanismCue = activeStage ? activeStage.stageCue : scene.mechanismCue;
+  const displayedMechanismTone = activeStage ? activeStage.tone : scene.mechanismTone;
+  const dnsAccent = toneToCssVar(displayedDnsTone);
+
+  // Core motion values driving packet core, probe bead, stage IP badges, and concentric ripples.
   const packetX = useMotionValue(routesDirect ? geometry.directPath.p3.x : geometry.proxyPath.p3.x);
   const packetY = useMotionValue(routesDirect ? geometry.directPath.p3.y : geometry.proxyPath.p3.y);
   const packetOpacity = useMotionValue(1);
@@ -186,7 +208,8 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
   const probeBeaconX = useMotionValue(geometry.probeStart.x);
   const probeBeaconY = useMotionValue(geometry.probeStart.y);
   const probeBeaconOpacity = useMotionValue(0);
-  const ipStampScale = useMotionValue(usesLocalDns ? 1 : 0);
+  const ipStamp1Scale = useMotionValue(dnsStages.length >= 1 ? 1 : 0);
+  const ipStamp2Scale = useMotionValue(dnsStages.length >= 2 ? 1 : 0);
   const hubRingScale = useMotionValue(0.6);
   const hubRingOpacity = useMotionValue(0);
   const dnsPulseScale = useMotionValue(0.76);
@@ -311,7 +334,8 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
     probeBeaconX.stop();
     probeBeaconY.stop();
     probeBeaconOpacity.stop();
-    ipStampScale.stop();
+    ipStamp1Scale.stop();
+    ipStamp2Scale.stop();
     hubRingScale.stop();
     hubRingOpacity.stop();
     dnsPulseScale.stop();
@@ -329,7 +353,8 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
     dnsPulseScale,
     hubRingOpacity,
     hubRingScale,
-    ipStampScale,
+    ipStamp1Scale,
+    ipStamp2Scale,
     packetOpacity,
     packetScale,
     packetX,
@@ -340,7 +365,7 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
   ]);
 
   const jumpToSettled = useCallback(
-    (targetGeo: StageGeometry, isDirect: boolean, showDnsTrace: boolean) => {
+    (targetGeo: StageGeometry, isDirect: boolean, stageCount: number) => {
       stopAllMotion();
       const targetEndpoint = isDirect ? targetGeo.directPath.p3 : targetGeo.proxyPath.p3;
       const offset = targetGeo.width < 400 ? { dx: 0, dy: 4 } : { dx: 4, dy: 0 };
@@ -348,6 +373,7 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
       const upTo = { x: targetGeo.probeEnd.x - offset.dx, y: targetGeo.probeEnd.y - offset.dy };
       const downFrom = { x: targetGeo.probeEnd.x + offset.dx, y: targetGeo.probeEnd.y + offset.dy };
       const downTo = { x: targetGeo.probeStart.x + offset.dx, y: targetGeo.probeStart.y + offset.dy };
+      const showDnsTrace = stageCount > 0;
 
       setPathDrawProgress(entryCoreRef.current, 1, 0.94);
       setPathDrawProgress(entryCasingRef.current, 1, 1);
@@ -368,11 +394,14 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
       probeBeaconX.jump(targetGeo.probeStart.x);
       probeBeaconY.jump(targetGeo.probeStart.y);
       probeBeaconOpacity.jump(0);
-      ipStampScale.jump(showDnsTrace ? 1 : 0);
+      ipStamp1Scale.jump(stageCount >= 1 ? 1 : 0);
+      ipStamp2Scale.jump(stageCount >= 2 ? 1 : 0);
       hubRingOpacity.jump(0);
       dnsPulseOpacity.jump(0);
       destPulseOpacity.jump(0);
       destPulseInnerOpacity.jump(0);
+      setActiveDnsStageIndex(null);
+      setGateEvaluated(true);
       setPhase("settled");
     },
     [
@@ -380,7 +409,8 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
       destPulseOpacity,
       dnsPulseOpacity,
       hubRingOpacity,
-      ipStampScale,
+      ipStamp1Scale,
+      ipStamp2Scale,
       packetOpacity,
       packetScale,
       packetX,
@@ -395,6 +425,25 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
       stopAllMotion,
     ],
   );
+
+  // Track live prefers-reduced-motion changes so dynamic OS/browser toggles take effect immediately.
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+
+    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const syncReducedMotion = () => {
+      setMediaReducedMotion(mediaQuery.matches);
+    };
+
+    syncReducedMotion();
+    mediaQuery.addEventListener("change", syncReducedMotion);
+
+    return () => {
+      mediaQuery.removeEventListener("change", syncReducedMotion);
+    };
+  }, []);
 
   // Measure the stage width so narrow mobile screens switch to the compact vertical geometry.
   useLayoutEffect(() => {
@@ -422,16 +471,16 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
   // Keep settled SVG draw lengths aligned whenever viewport switches between horizontal and compact.
   useEffect(() => {
     if (phase === "settled") {
-      jumpToSettled(geometry, routesDirect, usesLocalDns);
+      jumpToSettled(geometry, routesDirect, dnsStages.length);
     }
-  }, [geometry, jumpToSettled, phase, routesDirect, usesLocalDns]);
+  }, [dnsStages.length, geometry, jumpToSettled, phase, routesDirect]);
 
-  // Choreograph the DrawSVG + dual-filament MotionPath sequence on policy/site/fallback change or replay.
+  // Choreograph the DrawSVG + sequential DNS stage sequence on policy/site/fallback change or replay.
   useEffect(() => {
     const sequenceKey = `${nameserver}|${rules}|${fallbackExit}|${siteOrigin}|${replayCount}`;
     if (lastSequenceKeyRef.current === null || lastSequenceKeyRef.current === sequenceKey) {
       lastSequenceKeyRef.current = sequenceKey;
-      jumpToSettled(geometry, routesDirect, usesLocalDns);
+      jumpToSettled(geometry, routesDirect, dnsStages.length);
       return;
     }
 
@@ -443,13 +492,23 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
     };
 
     if (disabled || prefersReducedMotion) {
-      jumpToSettled(geometry, routesDirect, usesLocalDns);
+      jumpToSettled(geometry, routesDirect, dnsStages.length);
       return;
     }
 
     let cancelled = false;
+    let beatTimer: ReturnType<typeof setTimeout> | undefined;
     const isAborted = () => {
       return cancelled || isStale();
+    };
+
+    const waitMs = (ms: number) => {
+      return new Promise<void>((resolve) => {
+        beatTimer = setTimeout(() => {
+          beatTimer = undefined;
+          resolve();
+        }, ms);
+      });
     };
 
     const runCometAlongCurve = async (
@@ -551,10 +610,8 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
       const downFrom = { x: geometry.probeEnd.x + offset.dx, y: geometry.probeEnd.y + offset.dy };
       const downTo = { x: geometry.probeStart.x + offset.dx, y: geometry.probeStart.y + offset.dy };
 
-      // Pace branch velocity and comet streak length to physically reflect route latency.
+      // Pace branch velocity and comet streak length to physically reflect final dial latency.
       const branchDuration = Number((0.46 * speedImpact.branchDurationMultiplier).toFixed(2));
-      const probeUpDuration = Number((0.3 * speedImpact.probeDurationMultiplier).toFixed(2));
-      const probeDownDuration = Number((0.26 * speedImpact.probeDurationMultiplier).toFixed(2));
       const branchCometSpan = speedImpact.bars === 3 ? COMET_TAIL_SPAN : speedImpact.bars === 2 ? 0.16 : 0.12;
       const targetCurve = routesDirect ? geometry.directPath : geometry.proxyPath;
       const targetCoreEl = routesDirect ? directCoreRef.current : proxyCoreRef.current;
@@ -567,7 +624,8 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
       destPulseOpacity.jump(0);
       destPulseInnerOpacity.jump(0);
       probeBeaconOpacity.jump(0);
-      ipStampScale.jump(0);
+      ipStamp1Scale.jump(0);
+      ipStamp2Scale.jump(0);
       setCometTail(null, 0);
       setProbeStreak(upFrom, upTo, null);
 
@@ -582,6 +640,8 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
       setProbeLineProgress(probeDownCoreRef.current, downFrom, downTo, 0, 0.78);
 
       // Phase 1: Depart from origin site, drawing the entry rail behind the comet.
+      setActiveDnsStageIndex(null);
+      setGateEvaluated(!resolvesByIp);
       setPhase("to-gate");
       packetX.jump(geometry.entryPath.p0.x);
       packetY.jump(geometry.entryPath.p0.y);
@@ -590,7 +650,7 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
       animate(packetOpacity, 1, { duration: 0.14, ease: "easeOut" });
       animate(packetScale, 1, { type: "spring", duration: 0.24, bounce: 0.16 });
 
-      if (!usesLocalDns) {
+      if (dnsStages.length === 0) {
         await runCometAlongCurve(
           geometry.entryPath,
           entryCoreRef.current,
@@ -624,7 +684,7 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
         return;
       }
 
-      // Active DNS lookup mode: brake at junction hub, probe DNS tower, stamp IP, and draw active exit rail.
+      // Brake at junction hub, execute each ordered DNS stage in sequence, then launch to final exit.
       await runCometAlongCurve(
         geometry.entryPath,
         entryCoreRef.current,
@@ -636,25 +696,50 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
         return;
       }
 
-      setPhase("probing-up");
-      await runLinePulse(upFrom, upTo, probeUpCoreRef.current, probeUpDuration, 0.95);
-      if (isAborted()) {
-        return;
+      for (let stageIdx = 0; stageIdx < dnsStages.length; stageIdx += 1) {
+        const stage = dnsStages[stageIdx];
+        const probeUpDuration = Number((0.3 * stage.probeDurationMultiplier).toFixed(2));
+        const probeDownDuration = Number((0.26 * stage.probeDurationMultiplier).toFixed(2));
+
+        if (stageIdx > 0) {
+          setProbeLineProgress(probeUpCoreRef.current, upFrom, upTo, 0, 0.95);
+          setProbeLineProgress(probeDownCoreRef.current, downFrom, downTo, 0, 0.78);
+        }
+
+        setActiveDnsStageIndex(stageIdx);
+        setPhase("probing-up");
+        await runLinePulse(upFrom, upTo, probeUpCoreRef.current, probeUpDuration, 0.95);
+        if (isAborted()) {
+          return;
+        }
+
+        triggerDnsRipple();
+        triggerStationHit("dns");
+
+        setPhase("probing-down");
+        await runLinePulse(downFrom, downTo, probeDownCoreRef.current, probeDownDuration, 0.78);
+        if (isAborted()) {
+          return;
+        }
+
+        const stageStamp = stageIdx === 0 ? ipStamp1Scale : ipStamp2Scale;
+        animate(stageStamp, 1, { type: "spring", duration: 0.28, bounce: 0.22 });
+        animate(packetScale, [1, 1.24, 1], { duration: 0.26, ease: [0.16, 1, 0.3, 1] });
+        triggerHubRadar();
+
+        if (stage.purpose === "rule") {
+          setGateEvaluated(true);
+          triggerStationHit("gate");
+        }
+
+        if (stageIdx < dnsStages.length - 1) {
+          setPhase("gate-beat");
+          await waitMs(GATE_BEAT_MS);
+          if (isAborted()) {
+            return;
+          }
+        }
       }
-
-      triggerDnsRipple();
-      triggerStationHit("dns");
-
-      setPhase("probing-down");
-      await runLinePulse(downFrom, downTo, probeDownCoreRef.current, probeDownDuration, 0.78);
-      if (isAborted()) {
-        return;
-      }
-
-      // Overlap IP stamp spring-in, hub radar ping, and core pulse as packet launches to its exit.
-      animate(ipStampScale, 1, { type: "spring", duration: 0.28, bounce: 0.22 });
-      animate(packetScale, [1, 1.24, 1], { duration: 0.26, ease: [0.16, 1, 0.3, 1] });
-      triggerHubRadar();
 
       setPhase("to-dest");
       await runCometAlongCurve(
@@ -674,6 +759,7 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
       setConfirmWaveKey((count) => {
         return count + 1;
       });
+      setActiveDnsStageIndex(null);
       setPhase("settled");
     };
 
@@ -681,6 +767,9 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
 
     return () => {
       cancelled = true;
+      if (beatTimer !== undefined) {
+        clearTimeout(beatTimer);
+      }
       stopAllMotion();
     };
   }, [
@@ -691,11 +780,13 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
     disabled,
     dnsPulseOpacity,
     dnsPulseScale,
+    dnsStages,
     fallbackExit,
     geometry,
     hubRingOpacity,
     hubRingScale,
-    ipStampScale,
+    ipStamp1Scale,
+    ipStamp2Scale,
     jumpToSettled,
     nameserver,
     packetOpacity,
@@ -707,6 +798,7 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
     probeBeaconX,
     probeBeaconY,
     replayCount,
+    resolvesByIp,
     routesDirect,
     rules,
     setCometTail,
@@ -716,10 +808,8 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
     siteOrigin,
     speedImpact.bars,
     speedImpact.branchDurationMultiplier,
-    speedImpact.probeDurationMultiplier,
     stopAllMotion,
     triggerStationHit,
-    usesLocalDns,
   ]);
 
   // Dismiss pinned station details on Escape or outside click.
@@ -819,13 +909,14 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
   const probeDownStart = { x: geometry.probeEnd.x + probeOffset.dx, y: geometry.probeEnd.y + probeOffset.dy };
   const probeDownEnd = { x: geometry.probeStart.x + probeOffset.dx, y: geometry.probeStart.y + probeOffset.dy };
 
-  const isDirectActive =
-    routesDirect && (fallbackExit === "direct" || phase === "to-dest" || phase === "settled");
-  const isProxyActive = !isDirectActive;
+  const isRouteDecided =
+    phase === "settled" || phase === "to-dest" || phase === "gate-beat" || activeDnsStageIndex === 1 || !resolvesByIp;
+  const isDirectActive = routesDirect && isRouteDecided;
+  const isProxyActive = !routesDirect && isRouteDecided;
   const isDnsEngaged = usesLocalDns && phase !== "to-gate";
   const destCenter = routesDirect ? geometry.direct : geometry.proxy;
-  const hubAccent = isDirectActive ? "var(--dns-direct)" : "var(--dns-proxy)";
-  const packetAccent = isDirectActive ? "var(--dns-direct)" : "var(--dns-proxy)";
+  const hubAccent = isDirectActive ? "var(--dns-direct)" : isProxyActive ? "var(--dns-proxy)" : activeRouteAccent;
+  const packetAccent = isDirectActive ? "var(--dns-direct)" : isProxyActive ? "var(--dns-proxy)" : activeRouteAccent;
   const showConfirmationWave = confirmWaveKey > 0 && phase === "settled" && !disabled && !prefersReducedMotion;
 
   const proxyStationTone: Exclude<VisualTone, "neutral"> =
@@ -838,15 +929,22 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
         : "direct";
 
   const proxyCardSublabel = !routesDirect
-    ? speedImpact.exitSublabel
-    : isProxyActive
-      ? "待分流判定"
-      : "未走此路";
+    ? isProxyActive
+      ? speedImpact.exitSublabel
+      : "待分流判定"
+    : "未走此路";
   const directCardSublabel = routesDirect
     ? isDirectActive
       ? speedImpact.exitSublabel
       : "待分流判定"
     : "未走此路";
+
+  const displayedGateSuffix = resolvesByIp && !gateEvaluated ? "· 判定中" : scene.gateChipSuffix;
+
+  const stage1 = dnsStages[0] ?? null;
+  const stage2 = dnsStages[1] ?? null;
+  const stage1Pos = hasTwoStageDns ? geometry.ipTagStage1Pos : geometry.ipTagPos;
+  const stage2Pos = geometry.ipTagStage2Pos;
 
   const activeStationId = disabled ? null : (pinnedStation ?? hoveredStation ?? focusedStation);
   const activeStation = activeStationId ? scene.stations[activeStationId] : null;
@@ -891,17 +989,17 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
           <div
             className="dns-stage-ambient"
             data-layer="dns-direct"
-            style={{ opacity: isDnsEngaged && localDnsTone === "direct" ? 1 : 0 }}
+            style={{ opacity: isDnsEngaged && displayedDnsTone === "direct" ? 1 : 0 }}
           />
           <div
             className="dns-stage-ambient"
             data-layer="dns-caution"
-            style={{ opacity: isDnsEngaged && localDnsTone === "caution" ? 1 : 0 }}
+            style={{ opacity: isDnsEngaged && displayedDnsTone === "caution" ? 1 : 0 }}
           />
           <div
             className="dns-stage-ambient"
             data-layer="dns-leak"
-            style={{ opacity: isDnsEngaged && localDnsTone === "leak" ? 1 : 0 }}
+            style={{ opacity: isDnsEngaged && displayedDnsTone === "leak" ? 1 : 0 }}
           />
         </div>
 
@@ -913,17 +1011,17 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
           >
             <span
               className="size-2 shrink-0 rounded-full motion-safe:transition-colors"
-              style={{ backgroundColor: toneToCssVar(scene.mechanismTone) }}
+              style={{ backgroundColor: toneToCssVar(displayedMechanismTone) }}
               aria-hidden="true"
             />
-            <span className="truncate">{scene.mechanismCue}</span>
+            <span className="truncate">{displayedMechanismCue}</span>
           </div>
 
           <div className="ms-auto flex flex-wrap items-center gap-1.5">
             <div
               role="radiogroup"
               aria-label="演示网站属性（仅动画演示）"
-              title="仅用于动画演示国内或国外小众网站，不影响正式配置"
+              title="仅用于动画演示国内或海外小众网站，不影响正式配置"
               className="inline-flex items-center gap-0.5 rounded-lg border border-border/75 bg-card/85 p-0.5 text-[11px]"
             >
               <span className="px-1.5 text-muted-foreground select-none">站点</span>
@@ -1227,7 +1325,7 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
 
               {/* Directional chevron ticks showing round-trip query & answer once resolved */}
               {usesLocalDns && (
-                <m.g style={{ opacity: ipStampScale }}>
+                <m.g style={{ opacity: hasTwoStageDns && activeDnsStageIndex === 1 ? ipStamp2Scale : ipStamp1Scale }}>
                   {isCompact ? (
                     <>
                       <path
@@ -1297,7 +1395,7 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
                 <circle r={1.4} fill="var(--white)" />
               </m.g>
 
-              {/* Expanding hub radar ping when DNS IP returns */}
+              {/* Expanding hub radar ping when each DNS stage returns */}
               <g transform={`translate(${geometry.gate.x} ${geometry.gate.y})`}>
                 <m.circle
                   r={11}
@@ -1360,32 +1458,63 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
               />
               <circle cx={geometry.gate.x} cy={geometry.gate.y} r={2.3} fill={hubAccent} />
 
-              {/* IP stamp badge pinned beside the probe shaft after local DNS returns */}
-              <g transform={`translate(${geometry.ipTagPos.x} ${geometry.ipTagPos.y})`}>
-                <m.g style={{ scale: ipStampScale, opacity: ipStampScale }}>
-                  <rect
-                    x={-scene.ipTagWidth / 2}
-                    y={-10}
-                    width={scene.ipTagWidth}
-                    height={20}
-                    rx={10}
-                    fill="var(--card)"
-                    stroke={ipTagAccent}
-                    strokeWidth={1.35}
-                  />
-                  <text
-                    x={0}
-                    y={3.5}
-                    textAnchor="middle"
-                    fill="var(--foreground)"
-                    fontSize={10}
-                    fontWeight={600}
-                    fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                  >
-                    {scene.ipTagText}
-                  </text>
-                </m.g>
-              </g>
+              {/* Stage 1 IP stamp badge (left of probe shaft in two-stage desktop mode, right in single-stage) */}
+              {stage1 && (
+                <g transform={`translate(${stage1Pos.x} ${stage1Pos.y})`}>
+                  <m.g style={{ scale: ipStamp1Scale, opacity: ipStamp1Scale }}>
+                    <rect
+                      x={-stage1.ipTagWidth / 2}
+                      y={-10}
+                      width={stage1.ipTagWidth}
+                      height={20}
+                      rx={10}
+                      fill="var(--card)"
+                      stroke={toneToCssVar(stage1.tone)}
+                      strokeWidth={1.35}
+                    />
+                    <text
+                      x={0}
+                      y={3.5}
+                      textAnchor="middle"
+                      fill="var(--foreground)"
+                      fontSize={10}
+                      fontWeight={600}
+                      fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                    >
+                      {stage1.ipTagText}
+                    </text>
+                  </m.g>
+                </g>
+              )}
+
+              {/* Stage 2 IP stamp badge (right of probe shaft on desktop, below stage 1 on compact mobile) */}
+              {stage2 && (
+                <g transform={`translate(${stage2Pos.x} ${stage2Pos.y})`}>
+                  <m.g style={{ scale: ipStamp2Scale, opacity: ipStamp2Scale }}>
+                    <rect
+                      x={-stage2.ipTagWidth / 2}
+                      y={-10}
+                      width={stage2.ipTagWidth}
+                      height={20}
+                      rx={10}
+                      fill="var(--card)"
+                      stroke={toneToCssVar(stage2.tone)}
+                      strokeWidth={1.35}
+                    />
+                    <text
+                      x={0}
+                      y={3.5}
+                      textAnchor="middle"
+                      fill="var(--foreground)"
+                      fontSize={10}
+                      fontWeight={600}
+                      fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                    >
+                      {stage2.ipTagText}
+                    </text>
+                  </m.g>
+                </g>
+              )}
 
               {/* Crisp Luminous Packet Core / Docked Marker */}
               <m.g style={{ x: packetX, y: packetY, opacity: packetOpacity, scale: packetScale }}>
@@ -1439,7 +1568,7 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
             <button
               type="button"
               disabled={disabled}
-              data-tone={localDnsTone}
+              data-tone={displayedDnsTone}
               data-active={isDnsEngaged}
               data-hit={hitStation === "dns"}
               data-inspected={activeStationId === "dns"}
@@ -1465,7 +1594,7 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
                 !usesLocalDns && "opacity-65 hover:opacity-100 focus-visible:opacity-100",
               )}
             >
-              {localDnsTone === "direct" ? (
+              {displayedDnsTone === "direct" ? (
                 <ShieldCheck
                   className="size-4 shrink-0"
                   style={{ color: isDnsEngaged ? dnsAccent : "var(--muted-foreground)" }}
@@ -1479,9 +1608,19 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
                 />
               )}
               <span className="min-w-0 leading-tight">
-                <span className="block text-xs font-semibold whitespace-nowrap text-foreground">{scene.dnsLabel}</span>
+                <span className="flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap text-foreground">
+                  <span>{displayedDnsLabel}</span>
+                  {displayedStepBadge && (
+                    <span
+                      data-tone={displayedDnsTone}
+                      className="dns-stage-step-pill inline-flex items-center rounded px-1 py-px font-mono text-[10px] leading-none font-semibold"
+                    >
+                      {displayedStepBadge}
+                    </span>
+                  )}
+                </span>
                 <span className="block text-[11px] whitespace-nowrap text-muted-foreground">
-                  {scene.dnsTowerSublabel}
+                  {displayedDnsSublabel}
                 </span>
               </span>
             </button>
@@ -1491,7 +1630,7 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
               type="button"
               disabled={disabled}
               data-tone={isDirectActive ? "direct" : "proxy"}
-              data-active="true"
+              data-active={gateEvaluated}
               data-hit={hitStation === "gate"}
               data-inspected={activeStationId === "gate"}
               aria-expanded={activeStationId === "gate"}
@@ -1517,7 +1656,7 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
               )}
             >
               <span className="font-mono">GEOIP,CN</span>
-              {!isCompact && <span className="ms-1 text-muted-foreground">{scene.gateChipSuffix}</span>}
+              {!isCompact && <span className="ms-1 text-muted-foreground">{displayedGateSuffix}</span>}
             </button>
 
             {/* 4. Proxy Exit Station */}
@@ -1621,7 +1760,7 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
             </p>
           </div>
 
-          <SpeedQualityBadge speedImpact={speedImpact} hasDnsLeak={scene.hasDnsLeak} />
+          <SpeedQualityBadge speedImpact={speedImpact} exposed={scene.exposedToDomesticDns} />
         </div>
       </div>
 
@@ -1674,7 +1813,7 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
             >
               {/* Inner keyed wrapper gives a crisp feed nudge when gliding directly from one station to another */}
               <m.div
-                key={`${activeStation.id}-${siteOrigin}`}
+                key={`${activeStation.id}-${siteOrigin}-${fallbackExit}`}
                 initial={prefersReducedMotion ? { opacity: 0.9 } : { y: -8, opacity: 0.65 }}
                 animate={{ y: 0, opacity: 1 }}
                 transition={{ duration: prefersReducedMotion ? 0.12 : 0.2, ease: [0.16, 1, 0.3, 1] }}

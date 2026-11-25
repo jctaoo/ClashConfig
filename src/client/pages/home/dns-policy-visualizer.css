@@ -161,6 +161,31 @@
   border-color: color-mix(in srgb, var(--ring) 58%, var(--border));
 }
 
+/* Compact step badge inside the DNS tower for two-stage sequences (1/2, 2/2, ×2) */
+.dns-stage-step-pill {
+  border: 1px solid color-mix(in srgb, var(--border) 88%, var(--muted-foreground));
+  background-color: color-mix(in srgb, var(--secondary) 76%, var(--card));
+  color: var(--foreground);
+}
+
+.dns-stage-step-pill[data-tone="direct"] {
+  border-color: color-mix(in srgb, var(--primary) 48%, var(--border));
+  background-color: color-mix(in srgb, var(--primary) 12%, var(--card));
+  color: var(--primary);
+}
+
+.dns-stage-step-pill[data-tone="caution"] {
+  border-color: color-mix(in srgb, var(--warning) 56%, var(--border));
+  background-color: color-mix(in srgb, var(--warning) 13%, var(--card));
+  color: var(--warning);
+}
+
+.dns-stage-step-pill[data-tone="leak"] {
+  border-color: color-mix(in srgb, var(--destructive) 58%, var(--border));
+  background-color: color-mix(in srgb, var(--destructive) 12%, var(--card));
+  color: var(--destructive);
+}
+
 /* Speed & quality signal badge in the settled outcome bar */
 .dns-speed-pill {
   border: 1px solid var(--border);

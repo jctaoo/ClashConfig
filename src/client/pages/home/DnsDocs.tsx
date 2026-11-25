@@ -18,17 +18,22 @@ const dnsServerGroups = [
 export function DnsDocs({ nameserver, rules }: DNSPolicy) {
   const resolvesByIp = rules === "always-resolve";
   const defaultDns = nameserver === "strict" ? "国际 DNS" : "国内 DNS";
-  const unmatchedDns = resolvesByIp ? defaultDns : "由代理解析";
+  const unmatchedDomesticDns = resolvesByIp
+    ? nameserver === "strict"
+      ? "国际 DNS 选路，国内 DNS 重查建连"
+      : "国内 DNS（直连复用）"
+    : "由代理解析";
+  const unmatchedOverseasDns = resolvesByIp ? defaultDns : "由代理解析";
   const rows = [
     { site: "国内网站", match: "命中", dns: "国内 DNS", route: "直连" },
     { site: "国外网站", match: "命中", dns: "由代理解析", route: "走代理" },
     {
       site: "国内网站",
       match: "未命中",
-      dns: unmatchedDns,
+      dns: unmatchedDomesticDns,
       route: resolvesByIp ? "境内 IP 可直连" : "无已知 IP 时走代理",
     },
-    { site: "国外网站", match: "未命中", dns: unmatchedDns, route: "通常走代理" },
+    { site: "国外网站", match: "未命中", dns: unmatchedOverseasDns, route: "通常走代理" },
   ];
 
   return (
@@ -91,8 +96,8 @@ export function DnsDocs({ nameserver, rules }: DNSPolicy) {
         </details>
         {nameserver === "strict" && (
           <p>
-            Mihomo 通过 <code>nameserver-policy</code> 为已识别的国内域名指定国内 DNS，直连出口也通过{" "}
-            <code>direct-nameserver</code> 使用国内 DNS。
+            Mihomo 通过 <code>nameserver-policy</code> 为已识别的国内域名指定国内 DNS；选定直连出口后，也会通过{" "}
+            <code>direct-nameserver</code> 用国内 DNS 重新解析建连地址。
           </p>
         )}
         <p>
