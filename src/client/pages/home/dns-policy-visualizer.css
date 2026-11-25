@@ -1,0 +1,61 @@
+@reference "../../index.css";
+
+.dns-stage-bay {
+  --dns-direct: var(--primary);
+  --dns-proxy: var(--chart-5);
+  --dns-domestic: var(--warning);
+  --dns-track-idle: color-mix(in srgb, var(--border) 88%, var(--muted-foreground));
+  --dns-bay-bg: color-mix(in srgb, var(--muted) 62%, var(--card));
+  --dns-dot: color-mix(in srgb, var(--border) 68%, transparent);
+
+  background-color: var(--dns-bay-bg);
+  background-image: radial-gradient(circle, var(--dns-dot) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.dark .dns-stage-bay {
+  --dns-bay-bg: color-mix(in srgb, var(--background) 62%, var(--card));
+  --dns-dot: color-mix(in srgb, var(--border) 48%, transparent);
+}
+
+.dns-station-button {
+  transition:
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dns-station-button[data-tone="direct"][data-active="true"] {
+  border-color: color-mix(in srgb, var(--dns-direct) 62%, var(--border));
+  background-color: color-mix(in srgb, var(--dns-direct) 11%, var(--card));
+}
+
+.dns-station-button[data-tone="proxy"][data-active="true"] {
+  border-color: color-mix(in srgb, var(--dns-proxy) 65%, var(--border));
+  background-color: color-mix(in srgb, var(--dns-proxy) 12%, var(--card));
+}
+
+.dns-station-button[data-tone="domestic"][data-active="true"] {
+  border-color: color-mix(in srgb, var(--dns-domestic) 65%, var(--border));
+  background-color: color-mix(in srgb, var(--dns-domestic) 12%, var(--card));
+}
+
+.dns-station-button[data-inspected="true"] {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 42%, transparent);
+}
+
+.dns-station-button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--ring) 55%, var(--border));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dns-station-button {
+    transition:
+      opacity 160ms ease,
+      color 160ms ease,
+      border-color 160ms ease,
+      background-color 160ms ease;
+  }
+}

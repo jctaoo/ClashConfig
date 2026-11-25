@@ -4,6 +4,7 @@ import { Label } from "@/client/components/ui/label";
 import { useConfigStore } from "@/client/stores/config-store";
 import { dnsNameserverOptions, dnsRuleOptions, type DNSPolicy } from "@/convert/dns-policy";
 import { DnsDocs } from "./DnsDocs";
+import { DnsPolicyVisualizer } from "./DnsPolicyVisualizer";
 
 const nameserverLabels: Record<DNSPolicy["nameserver"], string> = { direct: "国内 DNS", strict: "国际 DNS" };
 const ruleLabels: Record<DNSPolicy["rules"], string> = { "always-resolve": "按 IP 分流", remote: "跳过主动解析" };
@@ -102,6 +103,7 @@ export function DnsPolicyPanel({ disabled }: { disabled: boolean }) {
           onChange={(value) => updateFormValues({ dnsPolicy: { ...dnsPolicy, rules: value } })}
         />
       </div>
+      <DnsPolicyVisualizer nameserver={nameserver} rules={rules} disabled={disabled} />
       <DnsDocs nameserver={nameserver} rules={rules} />
     </>
   );
