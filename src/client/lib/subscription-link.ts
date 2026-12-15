@@ -1,4 +1,21 @@
 import type { ConfigFormValues } from "@/client/stores/config-store";
+import { LandingProxiesSchema } from "../../landingProxies";
+
+const compatibilityWarningBytes = 8000;
+const maxWorkerUrlBytes = 16 * 1024;
+
+/** 按最终订阅地址（含站点域名和百分号编码）判断能否导入。 */
+export function buildSubscriptionLink(values: ConfigFormValues, origin: string) {
+  const path = buildSubscriptionPath(values);
+  const link = path ? origin + path : "";
+  const bytes = new TextEncoder().encode(link).length;
+  if (bytes > maxWorkerUrlBytes) {
+    return { link: "", bytes, warning: "订阅链接超过 16 KB，请减少配置或使用 Token。" };
+  }
+
+  const warning = bytes > compatibilityWarningBytes ? "部分客户端可能无法导入长链接，建议使用 Token。" : "";
+  return { link, bytes, warning };
+}
 
 /** 校验订阅地址的格式，保留去掉首尾空白后的原始地址。 */
 export function parseSubscriptionAddress(input: string) {
@@ -37,7 +54,7 @@ function encodeSubscription(input: string) {
  * 把表单值转换为订阅转换接口 `/sub` 的相对路径。
  * 原始订阅地址以 Base64 写入 `sub`。关闭优化时省略优化参数。
  *
- * @returns 带查询参数的相对路径。订阅地址为空或格式无效时，返回空字符串。
+ * @returns 带查询参数的相对路径。订阅地址或启用的落地配置无效时，返回空字符串。
  */
 export function buildSubscriptionPath(values: ConfigFormValues) {
   const { subUrl, convert } = values;
@@ -54,6 +71,16 @@ export function buildSubscriptionPath(values: ConfigFormValues) {
   // 接口会先校验参数，禁用的字段即使保留了无效值也不应影响导入。
   if (!convert) {
     return `/sub?${params.toString()}`;
+  }
+
+  if (values.landingProxies.length > 0) {
+    const result = LandingProxiesSchema.safeParse(values.landingProxies);
+    if (!result.success) {
+      return "";
+    }
+    for (const landing of result.data) {
+      params.append("landing", JSON.stringify(landing));
+    }
   }
 
   const { dnsPolicy, quic, level, regions, rate, filter } = values;

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { QRCodeSkeleton } from "@/client/components/QRCodeSkeleton";
 import { Ticket } from "@/client/components/Ticket";
 import { Button } from "@/client/components/ui/button";
-import { buildSubscriptionPath } from "@/client/lib/subscription-link";
+import { buildSubscriptionLink } from "@/client/lib/subscription-link";
 import {
   canEncodeSubscriptionQrCode,
   copySubscriptionQrCode,
@@ -23,9 +23,10 @@ export function SubscriptionImportPanel({ layout }: { layout: "sidebar" | "drawe
   const qrCodeRef = useRef<HTMLCanvasElement>(null);
   const linkTextRef = useRef<HTMLSpanElement>(null);
 
-  const subscriptionPath = buildSubscriptionPath(values);
-  const link = subscriptionPath ? `${window.location.origin}${subscriptionPath}` : "";
-  const canShowQrCode = canEncodeSubscriptionQrCode(link);
+  const hasLandings = values.convert && values.landingProxies.length > 0;
+  const { link, bytes, warning } = buildSubscriptionLink(values, window.location.origin);
+  const placeholder = hasLandings && values.subUrl.trim() ? "请检查订阅地址和落地代理" : "粘贴订阅地址后自动生成";
+  const canShowQrCode = canEncodeSubscriptionQrCode(bytes);
 
   async function copyLink() {
     try {
@@ -70,7 +71,7 @@ export function SubscriptionImportPanel({ layout }: { layout: "sidebar" | "drawe
             onClick={copyLink}
           >
             <span ref={linkTextRef} className="min-w-0 flex-1 truncate text-left group-enabled:font-mono select-text">
-              {link || "粘贴订阅地址后自动生成"}
+              {link || (warning ? "订阅链接过长" : placeholder)}
             </span>
             <span className="inline-flex shrink-0 items-center gap-1.5 text-primary group-disabled:text-muted-foreground">
               <Copy className="size-3.5" aria-hidden="true" />
@@ -93,6 +94,16 @@ export function SubscriptionImportPanel({ layout }: { layout: "sidebar" | "drawe
       </div>
 
       <div role="status" className="mt-3 space-y-2 empty:hidden">
+        {warning && (
+          <p className="text-sm leading-5 text-[color:var(--warning)]">
+            当前链接 {bytes} 字节。{warning}
+          </p>
+        )}
+        {hasLandings && link && (
+          <p className="text-sm leading-5 text-[color:var(--warning)]">
+            订阅链接包含落地配置及凭据，请勿公开分享链接或二维码。
+          </p>
+        )}
         {values.convert && usesInternationalDns && (
           <p className="text-sm leading-5 text-muted-foreground">Stash 配置仍默认使用国内 DNS。</p>
         )}
@@ -115,50 +126,50 @@ export function SubscriptionImportPanel({ layout }: { layout: "sidebar" | "drawe
     </>
   );
 
-  const qrSection = (
-    <section className="grid justify-items-center gap-2 text-center" aria-labelledby="subscription-qr-title">
-      <h3 id="subscription-qr-title" className="text-sm font-medium">
-        扫码导入
-      </h3>
-      <div
-        data-ready={canShowQrCode}
-        className="grid size-44 shrink-0 place-items-center overflow-hidden rounded-xl border border-border/60 bg-muted/25 data-[ready=true]:border-border"
-      >
-        {canShowQrCode ? (
-          <QRCodeCanvas ref={qrCodeRef} value={link} {...subscriptionQrCodeOptions} />
-        ) : (
-          <QRCodeSkeleton className="size-11/12 text-muted-foreground/25" />
-        )}
-      </div>
-      {link && !canShowQrCode && (
-        <p className="mt-1 text-xs leading-4 text-muted-foreground" role="status">
-          链接过长，请复制。
-        </p>
-      )}
-      <div className="flex flex-wrap justify-center gap-1">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-11 text-xs text-muted-foreground lg:h-8"
-          disabled={!canShowQrCode}
-          onClick={() => downloadSubscriptionQrCode(qrCodeRef.current)}
+  const qrSection =
+    bytes > 0 && !canShowQrCode ? (
+      <p role="status" className="text-sm text-muted-foreground">
+        {link ? "链接超过二维码容量，请复制链接导入。" : "缩短链接后可重新生成二维码。"}
+      </p>
+    ) : (
+      <section className="grid justify-items-center gap-2 text-center" aria-labelledby="subscription-qr-title">
+        <h3 id="subscription-qr-title" className="text-sm font-medium">
+          扫码导入
+        </h3>
+        <div
+          data-ready={canShowQrCode}
+          className="grid size-44 shrink-0 place-items-center overflow-hidden rounded-xl border border-border/60 bg-muted/25 data-[ready=true]:border-border"
         >
-          <Download aria-hidden="true" />
-          下载二维码
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-11 text-xs text-muted-foreground lg:h-8"
-          disabled={!canShowQrCode}
-          onClick={() => copySubscriptionQrCode(qrCodeRef.current)}
-        >
-          <Copy aria-hidden="true" />
-          复制二维码
-        </Button>
-      </div>
-    </section>
-  );
+          {canShowQrCode ? (
+            <QRCodeCanvas ref={qrCodeRef} value={link} {...subscriptionQrCodeOptions} />
+          ) : (
+            <QRCodeSkeleton className="size-11/12 text-muted-foreground/25" />
+          )}
+        </div>
+        <div className="flex flex-wrap justify-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-11 text-xs text-muted-foreground lg:h-8"
+            disabled={!canShowQrCode}
+            onClick={() => downloadSubscriptionQrCode(qrCodeRef.current)}
+          >
+            <Download aria-hidden="true" />
+            下载二维码
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-11 text-xs text-muted-foreground lg:h-8"
+            disabled={!canShowQrCode}
+            onClick={() => copySubscriptionQrCode(qrCodeRef.current)}
+          >
+            <Copy aria-hidden="true" />
+            复制二维码
+          </Button>
+        </div>
+      </section>
+    );
 
   if (layout === "drawer") {
     return (

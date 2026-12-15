@@ -173,7 +173,7 @@ function proxyGroups(proxies: AnyJson[], usingSvgIcon: boolean, landingProxies: 
       ...groupBaseOption,
       name: "⚙️ 节点选择",
       type: "select",
-      proxies: [...regionGroupNames],
+      proxies: [...regionGroupNames, ...landingGroupNames],
       icon: "https://fastly.jsdelivr.net/gh/clash-verge-rev/clash-verge-rev.github.io@main/docs/assets/icons/adjust.svg",
     },
 

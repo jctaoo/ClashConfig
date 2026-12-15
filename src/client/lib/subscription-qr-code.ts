@@ -11,8 +11,8 @@ export const subscriptionQrCodeOptions = {
   "aria-label": "订阅链接二维码",
 } as const;
 
-export function canEncodeSubscriptionQrCode(url: string) {
-  return url.length > 0 && url.length <= maxQrCodeBytes && new TextEncoder().encode(url).length <= maxQrCodeBytes;
+export function canEncodeSubscriptionQrCode(bytes: number) {
+  return bytes > 0 && bytes <= maxQrCodeBytes;
 }
 
 function encodeQrCodePng(canvas: HTMLCanvasElement) {

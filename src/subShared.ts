@@ -165,6 +165,6 @@ export async function getSubContent(
   } finally {
     clearTimeout(t);
     const duration = performance.now() - startTime;
-    console.log(`[Sub] Get subscription content from ${subUrl}: ${duration.toFixed(2)}ms`);
+    console.log(`[Sub] Get subscription content: ${duration.toFixed(2)}ms`);
   }
 }

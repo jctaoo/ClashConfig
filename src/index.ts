@@ -1,16 +1,21 @@
 import { Hono } from "hono";
+import { routePath } from "hono/route";
 import { convertSub, getOrFetchSubContent, getSubContent, TokenNotFoundError, JSONParseError } from "./sub";
 import { checkUserAgent } from "./client";
-import { logger } from "hono/logger";
 import { DNSPolicySchema } from "./convert/dns";
 import z from "zod";
 import { validator } from "hono/validator";
 import { timing } from "hono/timing";
-import { LandingProxyConfigError } from "./landingProxies";
+import { parseLandingParams, LandingProxyConfigError } from "./landingProxies";
 
 const app = new Hono();
 
-app.use(logger()).use(timing());
+// 订阅 URL 中含有凭据，访问日志只记录路由模板。
+app.use(timing());
+app.use(async (c, next) => {
+  await next();
+  console.log(c.req.method, routePath(c), c.res.status);
+});
 
 const SubQuerySchema = z.object({
   sub: z.string().min(1, "sub is required"),
@@ -40,6 +45,9 @@ const SubQuerySchema = z.object({
 app.get(
   "/sub",
   validator("query", (value, c) => {
+    if (value.landingProxies !== undefined) {
+      return c.text("Unsupported landingProxies parameter. Regenerate the link using one landing per proxy.", 400);
+    }
     const result = SubQuerySchema.safeParse(value);
     if (!result.success) {
       return c.text(result.error.message, 400);
@@ -64,7 +72,8 @@ app.get(
 
     try {
       const { city, country } = c.req.raw.cf ?? {};
-      console.log(`Retrieving subscription content from ${city}, ${country}`, { subUrl, userAgent });
+      const landingProxies = params.convert ? parseLandingParams(c.req.queries("landing") ?? []) : [];
+      console.log(`Retrieving subscription content from ${city}, ${country}`, { userAgent });
       const [yamlContent, subHeaders] = await getSubContent(subUrl, userAgent!);
 
       let contentFinal = yamlContent;
@@ -78,6 +87,7 @@ app.get(
           dnsPolicy,
           disableQuic: params.quic,
           logLevel: params.level,
+          landingProxies,
           filter: {
             label: "custom-filter",
             maxBillingRate: params.rate,
@@ -95,6 +105,9 @@ app.get(
         "Content-Type": "text/yaml; charset=utf-8",
       });
     } catch (error) {
+      if (error instanceof LandingProxyConfigError) {
+        return c.text(error.message, 400);
+      }
       if (error instanceof DOMException && error.name === "AbortError") {
         console.log(`Upstream Abort: ${error.message}`);
         const msg = `Upstream error: ${error.message}`;

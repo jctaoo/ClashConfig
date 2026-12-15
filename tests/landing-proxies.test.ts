@@ -4,7 +4,8 @@ import { ClientType } from "../src/client";
 import { convertClashConfig } from "../src/convert/convert";
 import { LandingProxyConfigError, parseLandingProxies, type LandingProxy } from "../src/landingProxies";
 import worker from "../src/index";
-import { parseYAML } from "../src/utils";
+import { dumpYAML, parseYAML } from "../src/utils";
+import { buildSubscriptionPath } from "../src/client/lib/subscription-link";
 import { env, type KvEntry } from "./fixtures/cloudflare-workers";
 import { extractGeoDomains } from "../src/geo/geoHelper";
 
@@ -52,7 +53,8 @@ function convert(landingProxies?: LandingProxy[], overrides: Partial<ConversionO
   });
 }
 
-const businessGroups = [
+const groupsWithLandingChoices = [
+  "⚙️ 节点选择",
   "🌍 国外媒体",
   "💸 AI Services",
   "💸 Google AI Services",
@@ -115,7 +117,7 @@ test("landing schema normalizes region IDs and rejects invalid or unsupported fi
 });
 
 test.each([ClientType.ClashVerge, ClientType.Stash])(
-  "multiple landings use regional dialers and all nine business groups for client %i",
+  "multiple landings keep regional dialers and append to node selection and nine business groups for client %i",
   (clientType) => {
     const landings = [landing(), landing({ name: "日本落地", viaRegion: "jp" })];
     const baseline = convert(undefined, { clientType });
@@ -130,13 +132,13 @@ test.each([ClientType.ClashVerge, ClientType.Stash])(
       assert.deepEqual(group.proxies, [nodeName]);
     }
 
-    for (const name of businessGroups) {
+    for (const name of groupsWithLandingChoices) {
       const group = config["proxy-groups"].find((group: { name: string }) => group.name === name);
       const original = baseline["proxy-groups"].find((group: { name: string }) => group.name === name);
       assert.deepEqual(group.proxies, [...original.proxies, ...landings.map((item) => item.name)]);
     }
 
-    for (const name of ["⚙️ 节点选择", "🇸🇬 新加坡节点", "🇭🇰 香港节点", "🇨🇳 国内网站", "🐟 漏网之鱼"]) {
+    for (const name of ["🔰 模式选择", "🇯🇵 日本节点", "🇭🇰 香港节点", "🇨🇳 国内网站", "🐟 漏网之鱼"]) {
       const original = baseline["proxy-groups"].find((group: { name: string }) => group.name === name);
       const group = config["proxy-groups"].find((group: { name: string }) => group.name === name);
       assert.deepEqual(group, original);
@@ -250,6 +252,93 @@ test("Stash landings retain chained proxies, domain DNS policies, and supported 
   assert.ok(config["proxy-groups"].every((group: { icon?: string }) => !group.icon?.endsWith(".svg")));
 });
 
+function subscriptionPath(landingProxies: LandingProxy[], convert = true) {
+  return buildSubscriptionPath({
+    subUrl: "https://subscription.example.invalid",
+    dnsPolicy: { nameserver: "strict", rules: "remote" },
+    convert,
+    quic: true,
+    level: "warning",
+    regions: "",
+    rate: "",
+    filter: "",
+    landingProxies,
+  });
+}
+
+function requestSubscription(path: string, userAgent = "clash-verge/v2.4.2") {
+  const url = new URL(path, "https://worker.example.invalid");
+  return worker.fetch(new Request(url, { headers: { "User-Agent": userAgent } }));
+}
+
+test.each(["clash-verge/v2.4.2", "Stash/3.2.5"])(
+  "web link generates chained YAML without a Token for %s",
+  async (ua) => {
+    vi.mocked(fetch).mockResolvedValue(new Response(dumpYAML(airportConfig())));
+    vi.mocked(extractGeoDomains).mockResolvedValue({ private: [], "connectivity-check": [] });
+    const first = landing();
+    first.proxy.password = "密码 +&=#%2B🔑";
+    const second = landing({
+      name: "日本落地",
+      viaRegion: "jp",
+      proxy: { type: "socks5", server: "192.0.2.20", port: 1080, udp: true },
+    });
+    const path = subscriptionPath([first, second]);
+    const params = new URL(path, "https://worker.example.invalid").searchParams;
+    assert.deepEqual(params.getAll("landing"), [JSON.stringify(first), JSON.stringify(second)]);
+    assert.equal(params.has("landingProxies"), false);
+    const response = await requestSubscription(path, ua);
+    assert.equal(response.status, 200);
+    const config = parseYAML(await response.text()) as ReturnType<typeof convert>;
+    assert.equal(config.proxies.at(-2).password, first.proxy.password);
+    assert.equal(config.proxies.at(-2)["dialer-proxy"], "🇭🇰 香港节点");
+    assert.equal(config.proxies.at(-1)["dialer-proxy"], "🇯🇵 日本节点");
+    assert.equal(config.proxies.at(-1).server, second.proxy.server);
+    assert.equal(config.proxies.at(-1).udp, true);
+    assert.equal(config.proxies.at(-1).password, undefined);
+    const selection = config["proxy-groups"].find((group: { name: string }) => group.name === "⚙️ 节点选择");
+    assert.deepEqual(selection.proxies.slice(-2), [first.name, "日本落地"]);
+
+    const logs = JSON.stringify(vi.mocked(console.log).mock.calls);
+    assert.ok(!logs.includes(first.proxy.password));
+    assert.ok(!logs.includes("landing="));
+  },
+);
+
+test("invalid landing parameters fail before fetching the subscription", async () => {
+  const badPort = { ...landing(), proxy: { ...landing().proxy, port: 0 } };
+  assert.equal(subscriptionPath([badPort]), "");
+  assert.equal(subscriptionPath([landing(), landing()]), "");
+  for (const value of ["", "test-secret", "[]", JSON.stringify(badPort), JSON.stringify(landing())]) {
+    const response = await requestSubscription(subscriptionPath([landing()]) + "&landing=" + encodeURIComponent(value));
+    assert.equal(response.status, 400);
+    assert.ok(!(await response.text()).includes("test-secret"));
+  }
+  assert.equal(vi.mocked(fetch).mock.calls.length, 0);
+});
+
+test("obsolete landingProxies parameters cannot silently drop the configured exit", async () => {
+  const response = await requestSubscription(subscriptionPath([]) + "&landingProxies=old");
+  assert.equal(response.status, 400);
+  assert.equal(vi.mocked(fetch).mock.calls.length, 0);
+});
+
+test("disabled optimization omits landings and preserves upstream YAML", async () => {
+  const yaml = dumpYAML(airportConfig());
+  vi.mocked(fetch).mockResolvedValue(new Response(yaml));
+  const path = subscriptionPath([landing()], false);
+  assert.ok(!path.includes("landing"));
+  const response = await requestSubscription(path);
+  assert.equal(await response.text(), yaml);
+});
+
+test("a filtered out landing region returns HTTP 400 without a Token", async () => {
+  vi.mocked(fetch).mockResolvedValue(new Response(dumpYAML(airportConfig())));
+  const response = await requestSubscription(subscriptionPath([landing()]) + "&regions=JP");
+  assert.equal(response.status, 400);
+  assert.match(await response.text(), /no airport nodes/);
+});
+
 function tokenRequest(landingProxies: unknown, userAgent = "clash-verge/v2.4.2") {
   const subInfo = {
     token: `sk-${"a".repeat(32)}`,
@@ -336,7 +425,7 @@ test.each(["Stash/3.2.5 Clash/1.9.0", "Stash/4.1.0 Clash/1.9.0"])(
         .filter((group: { type: string }) => group.type !== "select")
         .every((group: Record<string, unknown>) => group["include-all"] === true),
     );
-    for (const name of businessGroups) {
+    for (const name of groupsWithLandingChoices) {
       const group = content["proxy-groups"].find((group: { name: string }) => group.name === name);
       assert.deepEqual(
         group.proxies.slice(-2),

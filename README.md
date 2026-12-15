@@ -64,6 +64,7 @@ Use tags: with_gvisor
 **参数**:
 
 - `sub` (必需): Base64 编码的订阅 URL
+- `landing`（可选，可重复）每个参数传入一个 [SOCKS5 落地代理](#落地代理) JSON 对象，仅在开启配置优化时生效。
 - `convert` (可选): 是否进行配置优化，默认 `true`，设置为 `false` 则原样返回上游订阅并转换为客户端需要的格式
 - `regions` (可选): 基于地区节点过滤，使用逗号分隔，如：`HK,US,JP`
 - `rate` (可选): 基于计费倍率过滤，只保留计费倍率小于等于该值的节点，默认为空
@@ -233,9 +234,12 @@ pnpm run cli list
 - **KV Key 格式**: `kv:{SHA256(用户Token)}`
 - **存储值**: JSON 格式的 `ClashSubInformation` 对象
 
-### Token 落地代理
+### 落地代理
 
-Mihomo 和 Stash 均可通过 Token 配置中的可选 `landingProxies` 数组使用落地代理。Stash 的版本要求见 [内核能力与当前适配范围](#core-compatibility)。运行 `pnpm run cli update sk-your-token`，在现有 JSON 中加入以下字段；`pnpm run cli add` 也可以选择通过编辑器配置落地数组。
+Mihomo 和 Stash 在两种订阅模式下共用 `landingProxies` 数组。Stash 的版本要求见 [内核能力与当前适配范围](#core-compatibility)。
+
+- **无 Token**：在首页开启「配置优化」，选择「节点设置」→「添加落地」，填写名称、前置地区、服务器和端口。可添加多条，移除所有条目即可停用。旧版带 `landingProxies` 参数的链接需重新生成。
+- **有 Token**：运行 `pnpm run cli update sk-your-token`，在现有 JSON 中加入以下字段。运行 `pnpm run cli add` 时也可以通过编辑器配置落地数组。
 
 ```json
 {
@@ -258,15 +262,28 @@ Mihomo 和 Stash 均可通过 Token 配置中的可选 `landingProxies` 数组�
 
 这只是需要新增的字段，编辑时保留原有的 `token`、`url`、`filter` 等字段。保存后继续使用原来的 Token 订阅链接。
 
+手动构造无 Token 链接时，按顺序追加上方数组中的每个对象。由 `URLSearchParams` 统一编码参数值，保留原始订阅地址的 Base64 格式。
+
+```ts
+const params = new URLSearchParams({ sub: base64SubscriptionUrl });
+for (const landing of landingProxies) {
+  params.append("landing", JSON.stringify(landing));
+}
+const path = `/sub?${params.toString()}`;
+```
+
+网页按完整订阅 URL 的字节数检查长度。超过 2,953 字节时隐藏二维码，超过 8,000 字节时提示兼容性风险，超过 16,384 字节时停止生成可导入链接。长链接建议改用 Token。
+
 - `name` 是独立落地选择组的名称；对应节点名称自动生成为 `${name}节点`，两者都不能与已有节点或策略组重名。
 - `viaRegion` 是前置机场地区，支持 `hk`、`mo`、`jp`、`tw`、`sg`、`us`、`gb`、`de`、`fr`、`nl`、`kr`、`au`、`ca`，大小写均可。前置地区仍须满足 Token 的地区、倍率和名称过滤条件；筛选后为空会返回配置错误。
 - 首版落地协议为 `socks5`，`server` 支持域名或 IP，`port` 必须为 1–65535 的整数；`username`、`password` 可选。`udp` 默认关闭，启用后还需前置节点与落地服务共同支持 UDP。
-- 多个落地分别生成独立选择组，加入国外媒体、AI、Google AI、Bybit、PikPak、电报、谷歌、苹果、微软九个业务组。更新订阅后，在客户端中为需要的业务选择落地组；原来的默认选项顺序保持不变。
+- 每个落地代理生成一个独立选择组，按配置顺序追加到「节点选择」和九个业务组（国外媒体、AI、Google AI、Bybit、PikPak、电报、谷歌、苹果、微软）的末尾，原有选项顺序不变。
+- 更新订阅后，在「模式选择」中选「节点选择」，再选落地组，即可让跟随该模式的流量使用这个出口。也可以在 AI Services 等业务组中单独指定落地组。
 - 示例链路为：`本机 → 香港机场节点 → 新加坡 SOCKS5 落地 → 目标网站`。具体香港前置节点在“🇭🇰 香港节点”组中选择。
 - 启用落地后，延迟选优、故障转移和负载均衡会同时纳入机场节点与落地节点。落地节点不进入普通地区组，前置地区组仍只包含筛选后的机场节点。
 - 删除 `landingProxies` 字段或设为 `[]` 可停用。Mihomo 和 Stash 使用相同的落地配置格式，无需为客户端分别维护 Token 配置。
 
-落地配置仅通过 Token 管理，`/sub` 的 URL 参数和网页表单不提供此入口。持有 Token 订阅链接的人可以获取包含落地凭据的生成配置。
+**请勿公开分享订阅链接或二维码。** 无 Token 模式下，落地账号和密码以明文写入 URL 参数，可能留在访问日志和浏览历史中。Token 模式将落地配置存入 KV，持有订阅链接的人仍可下载包含凭据的配置。
 
 实现使用 Mihomo 与 Stash 均支持的节点级 `dialer-proxy`，分别参见 [Mihomo 代理链](https://wiki.metacubex.one/config/proxies/dialer-proxy/)、[Mihomo SOCKS5 出站配置](https://wiki.metacubex.one/config/proxies/socks/) 与 [Stash 代理链](https://stash.wiki/proxy-protocols/dialer-proxy)。
 

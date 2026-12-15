@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { buildSubscriptionPath } from "../src/client/lib/subscription-link";
+import { buildSubscriptionLink, buildSubscriptionPath } from "../src/client/lib/subscription-link";
+import { canEncodeSubscriptionQrCode } from "../src/client/lib/subscription-qr-code";
 import type { ConfigFormValues } from "../src/client/stores/config-store";
 
 const formValues: ConfigFormValues = {
@@ -12,7 +13,27 @@ const formValues: ConfigFormValues = {
   regions: " ",
   rate: " ",
   filter: " ",
+  landingProxies: [],
 };
+
+test.each([
+  [2953, true, false, true],
+  [2954, false, false, true],
+  [8000, false, false, true],
+  [8001, false, true, true],
+  [16384, false, true, true],
+  [16385, false, true, false],
+] as const)("checks the complete encoded URL at %i bytes", (size, qr, warn, usable) => {
+  const origin = "https://worker.example.invalid";
+  const values = { ...formValues, filter: "香港+" };
+  const base = origin + buildSubscriptionPath(values);
+  const filter = values.filter + "x".repeat(size - Buffer.byteLength(base));
+  const result = buildSubscriptionLink({ ...values, filter }, origin);
+  assert.equal(result.bytes, size);
+  assert.equal(canEncodeSubscriptionQrCode(result.bytes), qr);
+  assert.equal(Boolean(result.warning), warn);
+  assert.equal(Boolean(result.link), usable);
+});
 
 test("does not build a link for a blank subscription address", () => {
   assert.equal(buildSubscriptionPath({ ...formValues, subUrl: " \t" }), "");

@@ -35,6 +35,18 @@ export class LandingProxyConfigError extends Error {
   }
 }
 
+/** 按链接中的顺序解析每个 landing，避免 JSON 解析错误回显凭据。 */
+export function parseLandingParams(values: string[]) {
+  const entries = values.map((value, index): unknown => {
+    try {
+      return JSON.parse(value);
+    } catch {
+      throw new LandingProxyConfigError(`Invalid landing[${index}]: expected a JSON object`);
+    }
+  });
+  return parseLandingProxies(entries);
+}
+
 /** 校验落地配置，错误信息只包含字段路径和校验说明。 */
 export function parseLandingProxies(value: unknown): LandingProxy[] {
   const result = LandingProxiesSchema.safeParse(value === undefined ? [] : value);

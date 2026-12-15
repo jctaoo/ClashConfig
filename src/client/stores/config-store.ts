@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { LandingProxy } from "../../landingProxies";
 import { defaultDnsPolicy, type DNSPolicy } from "../../convert/dns-policy";
 import { useSetupGuideStore } from "./setup-guide-store";
 
@@ -11,6 +12,7 @@ export interface ConfigFormValues {
   regions: string;
   rate: string;
   filter: string;
+  landingProxies: LandingProxy[];
 }
 
 interface ConfigState {
@@ -44,6 +46,7 @@ export const useConfigStore = create<ConfigState>()((set, get) => {
       regions: "",
       rate: "",
       filter: "",
+      landingProxies: [],
     },
     ignoreRiskHighlight: false,
     updateFormValues: (changes) => {

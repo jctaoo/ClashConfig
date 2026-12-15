@@ -2,6 +2,7 @@ import { useShallow } from "zustand/react/shallow";
 import { Input } from "@/client/components/ui/input";
 import { Label } from "@/client/components/ui/label";
 import { useConfigStore } from "@/client/stores/config-store";
+import { LandingSettingsPanel } from "./LandingSettingsPanel";
 
 const nodeFields = [
   {
@@ -24,7 +25,7 @@ const nodeFields = [
   },
 ] as const;
 
-export function NodeSettingsPanel() {
+export function NodeSettingsPanel({ disabled }: { disabled: boolean }) {
   const values = useConfigStore(useShallow(({ formValues: { regions, rate, filter } }) => ({ regions, rate, filter })));
   const updateFormValues = useConfigStore((state) => state.updateFormValues);
 
@@ -52,6 +53,7 @@ export function NodeSettingsPanel() {
           />
         </div>
       ))}
+      <LandingSettingsPanel disabled={disabled} />
     </div>
   );
 }
