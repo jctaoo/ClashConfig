@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useAsync } from "react-use";
 import { ArrowDownToLine, Copy, Download, Info, TriangleAlert } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import { toast } from "sonner";
@@ -24,9 +25,18 @@ export function SubscriptionImportPanel({ layout }: { layout: "sidebar" | "drawe
   const linkTextRef = useRef<HTMLSpanElement>(null);
 
   const hasLandings = values.convert && values.landingProxies.length > 0;
-  const { link, bytes, warning } = buildSubscriptionLink(values, window.location.origin);
-  const placeholder = hasLandings && values.subUrl.trim() ? "请检查订阅地址和落地代理" : "粘贴订阅地址后自动生成";
-  const canShowQrCode = canEncodeSubscriptionQrCode(bytes);
+  const { value, error } = useAsync(async () => {
+    const result = await buildSubscriptionLink(values, window.location.origin);
+    return { values, result };
+  }, [values]);
+  // useAsync 等待期间会保留上次结果，不能让用户导入旧配置。
+  const generated = value?.values === values ? value.result : undefined;
+  const { link = "", bytes = 0, warning = error ? "生成订阅链接失败，请重试。" : "" } = generated ?? {};
+  let placeholder = "粘贴订阅地址后自动生成";
+  if (values.subUrl.trim()) {
+    placeholder = generated ? "请检查订阅地址和配置" : "正在生成订阅链接…";
+  }
+  const canShowQrCode = Boolean(link) && canEncodeSubscriptionQrCode(bytes);
 
   async function copyLink() {
     try {
@@ -71,7 +81,7 @@ export function SubscriptionImportPanel({ layout }: { layout: "sidebar" | "drawe
             onClick={copyLink}
           >
             <span ref={linkTextRef} className="min-w-0 flex-1 truncate text-left group-enabled:font-mono select-text">
-              {link || (warning ? "订阅链接过长" : placeholder)}
+              {link || (warning ? "暂时无法生成链接" : placeholder)}
             </span>
             <span className="inline-flex shrink-0 items-center gap-1.5 text-primary group-disabled:text-muted-foreground">
               <Copy className="size-3.5" aria-hidden="true" />
@@ -96,12 +106,13 @@ export function SubscriptionImportPanel({ layout }: { layout: "sidebar" | "drawe
       <div role="status" className="mt-3 space-y-2 empty:hidden">
         {warning && (
           <p className="text-sm leading-5 text-[color:var(--warning)]">
-            当前链接 {bytes} 字节。{warning}
+            {bytes > 0 && `当前链接 ${bytes} 字节。`}
+            {warning}
           </p>
         )}
-        {hasLandings && link && (
+        {link && (
           <p className="text-sm leading-5 text-[color:var(--warning)]">
-            订阅链接包含落地配置及凭据，请勿公开分享链接或二维码。
+            订阅地址{hasLandings && "和落地凭据"}未加密，请勿公开分享链接或二维码。
           </p>
         )}
         {values.convert && usesInternationalDns && (

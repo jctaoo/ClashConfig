@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { buildSubscriptionLink, buildSubscriptionPath } from "../src/client/lib/subscription-link";
+import { decodeSubscription } from "../src/subscription/codec";
+import {
+  buildSubscriptionLink,
+  buildSubscriptionPath,
+  checkSubscriptionLink,
+} from "../src/client/lib/subscription-link";
 import { canEncodeSubscriptionQrCode } from "../src/client/lib/subscription-qr-code";
 import type { ConfigFormValues } from "../src/client/stores/config-store";
 
@@ -25,18 +30,16 @@ test.each([
   [16385, false, true, false],
 ] as const)("checks the complete encoded URL at %i bytes", (size, qr, warn, usable) => {
   const origin = "https://worker.example.invalid";
-  const values = { ...formValues, filter: "香港+" };
-  const base = origin + buildSubscriptionPath(values);
-  const filter = values.filter + "x".repeat(size - Buffer.byteLength(base));
-  const result = buildSubscriptionLink({ ...values, filter }, origin);
+  const base = origin + "/sub?p=1.";
+  const result = checkSubscriptionLink(base + "a".repeat(size - Buffer.byteLength(base)));
   assert.equal(result.bytes, size);
   assert.equal(canEncodeSubscriptionQrCode(result.bytes), qr);
   assert.equal(Boolean(result.warning), warn);
   assert.equal(Boolean(result.link), usable);
 });
 
-test("does not build a link for a blank subscription address", () => {
-  assert.equal(buildSubscriptionPath({ ...formValues, subUrl: " \t" }), "");
+test("does not build a link for a blank subscription address", async () => {
+  assert.equal(await buildSubscriptionPath({ ...formValues, subUrl: " \t" }), "");
 });
 
 test.each([
@@ -49,59 +52,76 @@ test.each([
   "https://example.invalid/sub\nhttps://example.invalid/another",
   "clash://install-config?url=https://example.invalid/sub",
   "data:application/yaml",
-])("does not build a link for an invalid subscription address %j", (subUrl) => {
-  assert.equal(buildSubscriptionPath({ ...formValues, subUrl }), "");
+])("does not build a link for an invalid subscription address %j", async (subUrl) => {
+  assert.equal(await buildSubscriptionPath({ ...formValues, subUrl }), "");
 });
 
 test.each([
   "HTTP://example.invalid",
   "http://[2001:db8::1]:8080/sub%20config?token=a%2Bb",
   "data:application/yaml,proxies%3A%20%5B%5D",
-])("preserves supported subscription address syntax %j", (subUrl) => {
-  const path = buildSubscriptionPath({ ...formValues, subUrl });
-  const url = new URL(path, "https://example.invalid");
-
-  assert.equal(url.searchParams.get("sub"), subUrl);
+])("preserves supported subscription address syntax %j", async (subUrl) => {
+  const params = await roundTrip({ ...formValues, subUrl });
+  assert.equal(params.sub, subUrl);
 });
 
-test("encodes the trimmed subscription and omits blank optional parameters", () => {
-  const path = buildSubscriptionPath({ ...formValues, subUrl: ` ${formValues.subUrl} ` });
-  const url = new URL(path, "https://example.invalid");
-
+async function roundTrip(values: ConfigFormValues) {
+  const origin = "https://worker.example.invalid";
+  const result = await buildSubscriptionLink(values, origin);
+  const url = new URL(result.link);
+  assert.equal(result.bytes, Buffer.byteLength(result.link));
+  assert.equal(url.origin, origin);
   assert.equal(url.pathname, "/sub");
-  assert.deepEqual(Object.fromEntries(url.searchParams), {
-    sub: formValues.subUrl,
-    convert: "true",
-    nameserver: "direct",
-    rules: "remote",
-    quic: "false",
-    level: "warning",
-  });
+  assert.deepEqual([...url.searchParams.keys()], ["p"]);
+  return decodeSubscription(url.searchParams.get("p")!);
+}
+
+test("trims the subscription and omits blank optional parameters", async () => {
+  const params = await roundTrip({ ...formValues, subUrl: " " + formValues.subUrl + " " });
+  assert.equal(params.sub, formValues.subUrl);
+  assert.equal(params.convert, true);
+  assert.equal(params.nameserver, "direct");
+  assert.equal(params.rules, "remote");
+  assert.equal(params.quic, false);
+  assert.equal(params.level, "warning");
+  assert.equal(params.regions, undefined);
+  assert.equal(params.rate, undefined);
+  assert.equal(params.filter, undefined);
 });
 
-test("omits disabled optimization parameters, including a rate that would fail query validation", () => {
-  const path = buildSubscriptionPath({ ...formValues, convert: false, regions: "HK", rate: "0", filter: "trial" });
-  const url = new URL(path, "https://example.invalid");
-
-  assert.deepEqual(Object.fromEntries(url.searchParams), {
-    sub: formValues.subUrl,
-    convert: "false",
+test("disabled optimization ignores invalid fields and never packs credentials", async () => {
+  const params = await roundTrip({
+    ...formValues,
+    convert: false,
+    regions: "HK",
+    rate: "0",
+    filter: "trial",
+    landingProxies: [{ name: "", viaRegion: "hk", proxy: { type: "socks5", server: "", port: 0, password: "secret" } }],
   });
+  assert.equal(params.convert, false);
+  assert.equal(params.regions, undefined);
+  assert.equal(params.rate, undefined);
+  assert.equal(params.filter, undefined);
+  assert.deepEqual(params.landing, []);
 });
 
-test("preserves Unicode subscription encoding and serializes optional filters", () => {
+test("preserves Unicode subscriptions and serializes optional filters", async () => {
   const subscription = "https://example.invalid/订阅";
-  const path = buildSubscriptionPath({
+  const params = await roundTrip({
     ...formValues,
     subUrl: subscription,
     regions: " HK,JP ",
     rate: " 02 ",
     filter: " (?i)\\b(test|trial)\\b ",
   });
-  const params = new URL(path, "https://example.invalid").searchParams;
+  assert.equal(params.sub, subscription);
+  assert.equal(params.regions, "HK,JP");
+  assert.equal(params.rate, 2);
+  assert.equal(params.filter, "(?i)\\b(test|trial)\\b");
+});
 
-  assert.equal(params.get("sub"), subscription);
-  assert.equal(params.get("regions"), "HK,JP");
-  assert.equal(params.get("rate"), "2");
-  assert.equal(params.get("filter"), "(?i)\\b(test|trial)\\b");
+test("rejects oversized input before compression even when it repeats", async () => {
+  const result = await buildSubscriptionLink({ ...formValues, filter: "a".repeat(65536) }, "https://worker.example");
+  assert.equal(result.link, "");
+  assert.match(result.warning, /64 KB/);
 });

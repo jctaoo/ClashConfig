@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import worker from "../src/index";
+import { buildSubscriptionPath } from "../src/client/lib/subscription-link";
 import type { LandingProxy } from "../src/landingProxies";
 import { parseYAML } from "../src/utils";
 import { env, type KvEntry } from "./fixtures/cloudflare-workers";
@@ -88,4 +89,19 @@ test.each(["clash-verge/v2.4.2", "flclash/v0.9.4"])("%s applies filters, DNS and
   });
   const yaml = await requestYaml(`/sub?${params}`, ua);
   await expect(yaml).toMatchFileSnapshot("./__snapshots__/clash-verge.yaml");
+
+  const packed = await buildSubscriptionPath({
+    subUrl: upstream,
+    convert: true,
+    dnsPolicy: { nameserver: "direct", rules: "always-resolve" },
+    quic: false,
+    level: "warning",
+    regions: "HK,JP,SG",
+    rate: "1",
+    filter: "demo 01$",
+    landingProxies: [],
+  });
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(airport));
+  expect(await requestYaml(packed, ua)).toBe(yaml);
+  expect(fetch).toHaveBeenLastCalledWith(upstream, expect.anything());
 });

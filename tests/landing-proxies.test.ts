@@ -267,14 +267,14 @@ test("Stash landings retain chained proxies and supported group icons without DN
   assert.ok(config["proxy-groups"].every((group: { icon?: string }) => !group.icon?.endsWith(".svg")));
 });
 
-function subscriptionPath(landingProxies: LandingProxy[], convert = true) {
+function subscriptionPath(landingProxies: LandingProxy[], convert = true, regions = "") {
   return buildSubscriptionPath({
     subUrl: "https://subscription.example.invalid",
     dnsPolicy: { nameserver: "strict", rules: "remote" },
     convert,
     quic: true,
     level: "warning",
-    regions: "",
+    regions,
     rate: "",
     filter: "",
     landingProxies,
@@ -298,10 +298,10 @@ test.each(["clash-verge/v2.4.2", "Stash/3.2.5"])(
       viaRegion: "jp",
       proxy: { type: "socks5", server: "192.0.2.20", port: 1080, udp: true },
     });
-    const path = subscriptionPath([first, second]);
+    const path = await subscriptionPath([first, second]);
     const params = new URL(path, "https://worker.example.invalid").searchParams;
-    assert.deepEqual(params.getAll("landing"), [JSON.stringify(first), JSON.stringify(second)]);
-    assert.equal(params.has("landingProxies"), false);
+    assert.deepEqual([...params.keys()], ["p"]);
+    assert.match(params.get("p")!, /^1\.[A-Za-z0-9_-]+$/);
     const response = await requestSubscription(path, ua);
     assert.equal(response.status, 200);
     const config = parseYAML(await response.text()) as ReturnType<typeof convert>;
@@ -317,15 +317,36 @@ test.each(["clash-verge/v2.4.2", "Stash/3.2.5"])(
     const logs = JSON.stringify(vi.mocked(console.log).mock.calls);
     assert.ok(!logs.includes(first.proxy.password));
     assert.ok(!logs.includes("landing="));
+    assert.ok(!logs.includes(params.get("p")!));
   },
 );
 
+test("repeated plain landing values produce the same ordered proxies as a compressed link", async () => {
+  const landings = [landing(), landing({ name: "日本落地", viaRegion: "jp" })];
+  const plain = new URLSearchParams({ sub: "https://subscription.example.invalid" });
+  for (const item of landings) {
+    plain.append("landing", JSON.stringify(item));
+  }
+
+  const yaml = dumpYAML(airportConfig());
+  vi.mocked(fetch).mockImplementation(async () => new Response(yaml));
+  const original = await requestSubscription("/sub?" + plain);
+  const packed = await requestSubscription(await subscriptionPath(landings));
+  assert.equal(original.status, 200);
+  assert.equal(packed.status, 200);
+  assert.equal(await original.text(), await packed.text());
+});
+
 test("invalid landing parameters fail before fetching the subscription", async () => {
   const badPort = { ...landing(), proxy: { ...landing().proxy, port: 0 } };
-  assert.equal(subscriptionPath([badPort]), "");
-  assert.equal(subscriptionPath([landing(), landing()]), "");
+  assert.equal(await subscriptionPath([badPort]), "");
+  assert.equal(await subscriptionPath([landing(), landing()]), "");
+  const plain = new URLSearchParams({
+    sub: "https://subscription.example.invalid",
+    landing: JSON.stringify(landing()),
+  });
   for (const value of ["", "test-secret", "[]", JSON.stringify(badPort), JSON.stringify(landing())]) {
-    const response = await requestSubscription(subscriptionPath([landing()]) + "&landing=" + encodeURIComponent(value));
+    const response = await requestSubscription("/sub?" + plain + "&landing=" + encodeURIComponent(value));
     assert.equal(response.status, 400);
     assert.ok(!(await response.text()).includes("test-secret"));
   }
@@ -333,23 +354,31 @@ test("invalid landing parameters fail before fetching the subscription", async (
 });
 
 test("obsolete landingProxies parameters cannot silently drop the configured exit", async () => {
-  const response = await requestSubscription(subscriptionPath([]) + "&landingProxies=old");
+  const response = await requestSubscription("/sub?sub=https%3A%2F%2Fsubscription.example.invalid&landingProxies=old");
   assert.equal(response.status, 400);
   assert.equal(vi.mocked(fetch).mock.calls.length, 0);
 });
 
 test("disabled optimization omits landings and preserves upstream YAML", async () => {
   const yaml = dumpYAML(airportConfig());
-  vi.mocked(fetch).mockResolvedValue(new Response(yaml));
-  const path = subscriptionPath([landing()], false);
+  vi.mocked(fetch).mockImplementation(async () => new Response(yaml));
+  const path = await subscriptionPath([landing()], false);
   assert.ok(!path.includes("landing"));
   const response = await requestSubscription(path);
   assert.equal(await response.text(), yaml);
+
+  const plain = new URLSearchParams({
+    sub: "https://subscription.example.invalid",
+    convert: "false",
+    landing: "invalid",
+  });
+  const original = await requestSubscription("/sub?" + plain);
+  assert.equal(await original.text(), yaml);
 });
 
 test("a filtered out landing region returns HTTP 400 without a Token", async () => {
   vi.mocked(fetch).mockResolvedValue(new Response(dumpYAML(airportConfig())));
-  const response = await requestSubscription(subscriptionPath([landing()]) + "&regions=JP");
+  const response = await requestSubscription(await subscriptionPath([landing()], true, "JP"));
   assert.equal(response.status, 400);
   assert.match(await response.text(), /no airport nodes/);
 });
