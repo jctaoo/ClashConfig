@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { routePath } from "hono/route";
+import { logger } from "hono/logger";
 import { convertSub, getOrFetchSubContent, getSubContent, TokenNotFoundError, JSONParseError } from "./sub";
 import { checkUserAgent } from "./client";
 import { DNSPolicySchema } from "./convert/dns";
@@ -12,12 +12,7 @@ import { logLevels } from "./subscription/params";
 
 const app = new Hono();
 
-// 订阅 URL 中含有凭据，访问日志只记录路由模板。
-app.use(timing());
-app.use(async (c, next) => {
-  await next();
-  console.log(c.req.method, routePath(c), c.res.status);
-});
+app.use(logger()).use(timing());
 
 const SubQuerySchema = z.object({
   sub: z.string().min(1, "sub is required"),
