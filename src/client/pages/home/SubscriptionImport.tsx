@@ -46,7 +46,7 @@ export function SubscriptionImport({ inputRef }: { inputRef?: Ref<HTMLInputEleme
         <h2 id="subscription-import-title" className="mb-2 text-sm leading-5 font-bold text-muted-foreground">
           导入订阅
         </h2>
-        {showSidebar && <SubscriptionImportPanel className="workspace-panel subscription-panel" />}
+        {showSidebar && <SubscriptionImportPanel layout="sidebar" />}
       </section>
     </>
   );
@@ -72,7 +72,7 @@ function SubscriptionImportDrawer() {
           </DrawerClose>
         </DrawerHeader>
         <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-          <SubscriptionImportPanel />
+          <SubscriptionImportPanel layout="drawer" />
         </div>
       </DrawerContent>
     </Drawer>

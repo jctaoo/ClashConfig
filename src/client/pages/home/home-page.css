@@ -26,10 +26,6 @@
     @apply flex min-h-14 min-w-0 items-center justify-between gap-3;
   }
 
-  .subscription-panel:focus-within {
-    border-color: color-mix(in srgb, var(--ring) 58%, var(--border));
-  }
-
   .workspace-segment {
     --rs-focus: var(--ring);
   }
