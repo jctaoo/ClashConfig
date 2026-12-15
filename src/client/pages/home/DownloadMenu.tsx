@@ -16,7 +16,7 @@ import { cn } from "@/client/lib/utils";
 const flClash = {
   name: "FlClash",
   description: "Flutter 跨平台客户端",
-  href: "https://github.com/concord-net/FlClash/releases/latest",
+  href: "https://concord-net.github.io/FlClash/zh#download",
 };
 
 const downloads = [
