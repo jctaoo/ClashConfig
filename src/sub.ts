@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
-import { convertClashConfig } from "./convert/convert";
-import { ClientCoreType, clientCoreType, ClientType } from "./client";
+import { convertClashConfig, type ConversionOptions } from "./convert/convert";
+import { ClientCoreType, clientCoreType } from "./client";
 import { DNSPolicy } from "./convert/dns";
 import { formatDateTime, parseYAML, dumpYAML } from "./utils";
 import { AnyJson } from "./convert/type";
@@ -88,26 +88,16 @@ export interface SubContentWithInfo extends CachedSubContent {
 /**
  * @param configOrYaml Subscription config (can be YAML string or parsed object)
  * @param profile Profile name
- * @param clientType Proxy client type
- * @param filter Filter configuration
+ * @param options 客户端信息与订阅转换设置
  */
 export async function convertSub(
   configOrYaml: string | AnyJson,
   profile: string,
-  options: {
-    clientType: ClientType;
-    clientPlatform: string | null;
-    filter?: ClashSubInformation["filter"];
-    dnsPolicy: DNSPolicy;
-    disableQuic: boolean;
-    logLevel: "debug" | "info" | "warning" | "error" | "silent";
-    landingProxies?: LandingProxy[];
-  },
+  options: ConversionOptions,
 ): Promise<string> {
   const startTime = performance.now();
 
   try {
-    const { clientType, clientPlatform, filter, dnsPolicy, disableQuic, logLevel, landingProxies } = options;
     console.log(`Converting subscription for profile: ${profile}`);
 
     // 根据类型自适应：如果是字符串则解析，否则直接使用
@@ -124,7 +114,7 @@ export async function convertSub(
     let geoDomainMap: Record<string, string[]> = {};
 
     // get fake-ip-filter for premium core
-    const isPremium = clientCoreType(clientType) === ClientCoreType.ClashPremium;
+    const isPremium = clientCoreType(options.clientType) === ClientCoreType.ClashPremium;
     if (isPremium) {
       const { extractGeoDomains } = await import("./geo/geoHelper");
       const geoStartTime = performance.now();
@@ -138,18 +128,10 @@ export async function convertSub(
     }
 
     const converted = convertClashConfig({
+      ...options,
       config: cfg,
       profile,
-      clientType,
-      clientPlatform,
-      extra: {
-        lookupGeoSite,
-      },
-      disableQuic,
-      dnsPolicy,
-      logLevel,
-      filter,
-      landingProxies,
+      extra: { lookupGeoSite },
     });
 
     const stringifyStartTime = performance.now();

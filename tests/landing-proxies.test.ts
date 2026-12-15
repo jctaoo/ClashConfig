@@ -233,7 +233,22 @@ test("UDP is opt-in and SOCKS5 authentication is optional", () => {
   assert.equal(node.password, undefined);
 });
 
-test("Stash landings retain chained proxies, domain DNS policies, and supported group icons", () => {
+test("legacy Mihomo preserves airport DNS rules without adding a landing override", () => {
+  const airport = airportConfig();
+  airport.proxies[0].server = "hk.airport.example";
+  const resolver = "tcp://dns.airport.example:5353";
+  const config = convert([landing()], {
+    clientType: ClientType.MihomoBare,
+    supportsNodePolicy: false,
+    config: { ...airport, dns: { "nameserver-policy": { "+.airport.example": resolver } } },
+  });
+
+  assert.equal(config.dns["proxy-server-nameserver"], undefined);
+  assert.equal(config.dns["nameserver-policy"]["+.airport.example"], resolver);
+  assert.equal(config.dns["nameserver-policy"][landing().proxy.server], undefined);
+});
+
+test("Stash landings retain chained proxies and supported group icons without DNS overrides", () => {
   const landings = [
     landing(),
     landing({ name: "日本落地", viaRegion: "jp", proxy: { type: "socks5", server: "192.0.2.10", port: 1080 } }),
@@ -245,7 +260,7 @@ test("Stash landings retain chained proxies, domain DNS policies, and supported 
 
   assert.equal(config.dns["follow-rule"], true);
   assert.equal(config.dns["respect-rules"], undefined);
-  assert.equal(config.dns["nameserver-policy"][landings[0].proxy.server], "https://223.5.5.5/dns-query");
+  assert.equal(config.dns["nameserver-policy"][landings[0].proxy.server], undefined);
   assert.equal(config.dns["nameserver-policy"]["192.0.2.10"], undefined);
   assert.equal(config.dns["nameserver-policy"]["+.lan.example"], "system");
   assert.ok(config.dns["fake-ip-filter"].includes("connectivity.example"));
@@ -417,7 +432,7 @@ test.each(["Stash/3.2.5 Clash/1.9.0", "Stash/4.1.0 Clash/1.9.0"])(
       ["🇭🇰 香港节点", "🇯🇵 日本节点"],
     );
     assert.equal(content.dns["follow-rule"], true);
-    assert.equal(content.dns["nameserver-policy"][landings[0].proxy.server], "https://223.5.5.5/dns-query");
+    assert.equal(content.dns["nameserver-policy"][landings[0].proxy.server], undefined);
     assert.equal(content.dns["nameserver-policy"]["+.lan.example"], "system");
     assert.ok(content["proxy-groups"].every((group: { icon?: string }) => !group.icon?.endsWith(".svg")));
     assert.ok(

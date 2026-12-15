@@ -1,4 +1,4 @@
-import { ClientCoreType, clientCoreType, ClientType } from "../client";
+import { ClientCoreType, clientCoreType, ClientType, type ClientInfo } from "../client";
 import {
   defaultDnsPolicy,
   dnsNameserverOptions,
@@ -6,7 +6,7 @@ import {
   dnsRuleOptions,
   type DNSPolicy,
 } from "./dns-policy";
-import type { AnyJson } from "./type";
+import { extractNodeDnsPolicy, nodeDnsConfig, type NodeDnsConfig, type NodeDnsPolicy } from "./node-dns-policy";
 import { z } from "zod";
 
 export const DNSPolicySchema = z.object({
@@ -73,12 +73,14 @@ function dnsNameserver(): DnsNameserver {
   return { defaultDNS, directDoH, foreignDoH };
 }
 
-function dnsConfigForMihomo(
-  policy: DNSPolicy["nameserver"],
-  options: { proxies: AnyJson[] },
-  lookupGeoSite: (name: string) => string[],
-) {
+function followRules(url: string) {
+  // Mihomo 在 URL 片段内用 & 分隔参数，已有 ECS 设置时保留原片段。
+  return url + (url.includes("#") ? "&RULES" : "#RULES");
+}
+
+function dnsConfigForMihomo(policy: DNSPolicy["nameserver"], { proxyDns, domainPolicy }: NodeDnsConfig) {
   const { defaultDNS, directDoH, foreignDoH } = dnsNameserver();
+  const nameservers = policy === "direct" ? directDoH : foreignDoH;
 
   return {
     enable: true,
@@ -91,10 +93,10 @@ function dnsConfigForMihomo(
     "fake-ip-range": "198.18.0.1/16",
     "fake-ip-filter": ["*", "+.lan", "+.local", "geosite:connectivity-check", "geosite:private", ...extraFakeIpFilters],
     "default-nameserver": defaultDNS,
-    nameserver: policy === "direct" ? directDoH : foreignDoH,
-    // 代理节点域名解析服务器，仅用于解析代理节点的域名
-    "proxy-server-nameserver": directDoH,
-    "respect-rules": true,
+    // 无节点默认 DNS 时，改由普通 DNS 上游逐个跟随路由。
+    nameserver: proxyDns ? nameservers : nameservers.map(followRules),
+    ...proxyDns,
+    "respect-rules": !!proxyDns,
     // 用于 direct 出口域名解析的 DNS 服务器, 不会 respect rules
     ...(policy === "strict"
       ? {
@@ -102,12 +104,9 @@ function dnsConfigForMihomo(
           "direct-nameserver-follow-policy": false,
         }
       : {}),
-    /**
-     * 这里对域名解析进行分流
-     * 由于默认dns是国外的了，只需要把国内ip和域名分流到国内dns
-     * 优先于 nameserver/fallback 查询，会 respect rules
-     */
     "nameserver-policy": {
+      // Mihomo 按顺序处理集合，机场域名可能同时命中国内集合。
+      ...domainPolicy,
       "geosite:private": "system",
       ...(policy === "strict"
         ? {
@@ -120,7 +119,7 @@ function dnsConfigForMihomo(
 
 function dnsConfigForClashPremium(
   policy: DNSPolicy["nameserver"],
-  options: { proxies: AnyJson[] },
+  { proxyDns, domainPolicy }: NodeDnsConfig,
   lookupGeoSite: (name: string) => string[],
 ) {
   // clash premium not support strict nameserver policy
@@ -128,8 +127,7 @@ function dnsConfigForClashPremium(
     console.warn("[Warning] Clash Premium not support strict nameserver policy, use direct instead.");
   }
 
-  const { defaultDNS, directDoH, foreignDoH } = dnsNameserver();
-  const { proxies } = options;
+  const { defaultDNS, directDoH } = dnsNameserver();
 
   const domainNameserverPolicy: Record<string, string> = {};
 
@@ -145,18 +143,6 @@ function dnsConfigForClashPremium(
     domainNameserverPolicy[domain] = "system";
   }
 
-  // simulate proxy-server-nameserver with domain here in nameserver-policy.
-  const proxyDnsNameserver = directDoH[0];
-  for (const proxy of proxies) {
-    const server = proxy.server;
-    if (!server || typeof server !== "string") continue;
-
-    // 简单判断是否为域名
-    if (!/^[\d.]+$/.test(server)) {
-      domainNameserverPolicy[server] = proxyDnsNameserver;
-    }
-  }
-
   return {
     enable: true,
     listen: ":1053",
@@ -166,42 +152,41 @@ function dnsConfigForClashPremium(
     "fake-ip-filter": ["*", "+.lan", "+.local", ...fakeIpFilters, ...extraFakeIpFilters],
     "default-nameserver": defaultDNS,
     nameserver: directDoH,
-    "nameserver-policy": domainNameserverPolicy,
-    // 类似 respect-rules,
+    "nameserver-policy": { ...domainNameserverPolicy, ...domainPolicy },
+    ...proxyDns,
     "follow-rule": true,
   };
 }
 
 export function dnsConfig(
   policy: DNSPolicy["nameserver"],
-  options: {
-    clientType: ClientType;
-    proxies: AnyJson[];
-  },
+  client: ClientInfo,
+  nodes: NodeDnsPolicy,
   lookupGeoSite: (name: string) => string[],
 ) {
-  const { clientType, proxies } = options;
-  const coreType = clientCoreType(clientType);
+  const coreType = clientCoreType(client.clientType);
+  const nodeDns = nodeDnsConfig(nodes, coreType, client.supportsNodePolicy);
 
   switch (coreType) {
     case ClientCoreType.Mihomo:
-      return dnsConfigForMihomo(policy, { proxies }, lookupGeoSite);
+      return dnsConfigForMihomo(policy, nodeDns);
     case ClientCoreType.ClashPremium:
-      return dnsConfigForClashPremium(policy, { proxies }, lookupGeoSite);
+      return dnsConfigForClashPremium(policy, nodeDns, lookupGeoSite);
   }
 }
 
-if (import.meta.main) {
+const moduleMeta = import.meta;
+if ("main" in moduleMeta && moduleMeta.main) {
   const { extractGeoDomains } = await import("../geo/geoHelper");
-
   const domains = await extractGeoDomains(
     "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat",
     ["connectivity-check", "private"],
   );
-  function lookupGeoSite(code: string): string[] {
-    return domains[code] ?? [];
-  }
-
-  const config = dnsConfig("strict", { clientType: ClientType.Stash, proxies: [] }, lookupGeoSite);
+  const config = dnsConfig(
+    "strict",
+    { clientType: ClientType.Stash, clientPlatform: null },
+    extractNodeDnsPolicy(undefined, []),
+    (code) => domains[code] ?? [],
+  );
   console.log(JSON.stringify(config, null, 2));
 }

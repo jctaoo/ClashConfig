@@ -1,0 +1,1183 @@
+allow-lan: true
+mode: rule
+log-level: warning
+external-controller: 127.0.0.1:9090
+unified-delay: true
+dns:
+  enable: true
+  listen: ':1053'
+  ipv6: true
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter:
+    - '*'
+    - +.lan
+    - +.local
+    - +.lan.example
+    - check.example
+    - +.stun.*.*
+    - +.stun.*.*.*
+    - +.stun.*.*.*.*
+    - +.stun.*.*.*.*.*
+    - time.*.com
+    - time.*.gov
+    - time.*.edu.cn
+    - time.*.apple.com
+    - time-ios.apple.com
+    - time1.*.com
+    - time2.*.com
+    - time3.*.com
+    - time4.*.com
+    - time5.*.com
+    - time6.*.com
+    - time7.*.com
+    - ntp.*.com
+    - ntp1.*.com
+    - ntp2.*.com
+    - ntp3.*.com
+    - ntp4.*.com
+    - ntp5.*.com
+    - ntp6.*.com
+    - ntp7.*.com
+    - '*.time.edu.cn'
+    - '*.ntp.org.cn'
+    - +.pool.ntp.org
+    - time1.cloud.tencent.com
+    - pingfore.qq.com
+    - localhost.weixin.qq.com
+    - localhost.work.weixin.qq.com
+  default-nameserver:
+    - tls://223.5.5.5
+  nameserver:
+    - https://223.5.5.5/dns-query
+    - https://doh.pub/dns-query
+  nameserver-policy:
+    +.lan.example: system
+    +.zone-2.example: tcp://resolver-1.example:5353
+    node-10.other.example:
+      - https://223.5.5.5/dns-query
+      - https://doh.pub/dns-query
+    node-12.other.example:
+      - https://223.5.5.5/dns-query
+      - https://doh.pub/dns-query
+    node-40.other.example:
+      - https://223.5.5.5/dns-query
+      - https://doh.pub/dns-query
+    node-41.other.example:
+      - https://223.5.5.5/dns-query
+      - https://doh.pub/dns-query
+    node-42.other.example:
+      - https://223.5.5.5/dns-query
+      - https://doh.pub/dns-query
+    node-43.other.example:
+      - https://223.5.5.5/dns-query
+      - https://doh.pub/dns-query
+    node-44.other.example:
+      - https://223.5.5.5/dns-query
+      - https://doh.pub/dns-query
+    node-45.other.example:
+      - https://223.5.5.5/dns-query
+      - https://doh.pub/dns-query
+    node-46.other.example:
+      - https://223.5.5.5/dns-query
+      - https://doh.pub/dns-query
+  follow-rule: true
+proxies:
+  - name: HK Demo 01
+    type: ss
+    server: node-01.entry.zone-2.example
+    port: 32001
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: JP Demo 02
+    type: ss
+    server: node-02.entry.zone-2.example
+    port: 32002
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: HK Demo 03
+    type: ss
+    server: node-03.entry.zone-2.example
+    port: 32003
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: JP Demo 04
+    type: ss
+    server: node-04.entry.zone-2.example
+    port: 32004
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: HK Demo 05
+    type: ss
+    server: node-05.entry.zone-2.example
+    port: 32005
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: JP Demo 06
+    type: ss
+    server: node-06.entry.zone-2.example
+    port: 32006
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: HK Demo 07
+    type: ss
+    server: node-07.entry.zone-2.example
+    port: 32007
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: JP Demo 08
+    type: ss
+    server: node-08.entry.zone-2.example
+    port: 32008
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: HK Demo 09
+    type: ss
+    server: node-09.entry.zone-2.example
+    port: 32009
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: JP Demo 10 x0.01
+    type: vmess
+    server: node-10.other.example
+    port: 32010
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: false
+    skip-cert-verify: false
+    udp: true
+  - name: HK Demo 11 x0.8
+    type: ss
+    server: node-11.entry.zone-2.example
+    port: 32011
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: JP Demo 12 x0.01
+    type: vmess
+    server: node-12.other.example
+    port: 32012
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: false
+    skip-cert-verify: false
+    udp: true
+  - name: HK Demo 13 x0.8
+    type: ss
+    server: node-13.entry.zone-2.example
+    port: 32013
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: JP Demo 14
+    type: ss
+    server: node-14.entry.zone-2.example
+    port: 32014
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: HK Demo 15 x0.8
+    type: ss
+    server: node-15.entry.zone-2.example
+    port: 32015
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: JP Demo 16
+    type: ss
+    server: node-16.entry.zone-2.example
+    port: 32016
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: HK Demo 17
+    type: vmess
+    server: node-17.entry.zone-2.example
+    port: 32017
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: false
+    skip-cert-verify: false
+    udp: true
+  - name: JP Demo 18
+    type: ss
+    server: node-18.entry.zone-2.example
+    port: 32018
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: HK Demo 19
+    type: vmess
+    server: node-19.entry.zone-2.example
+    port: 32019
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: false
+    skip-cert-verify: false
+    network: ws
+    ws-opts:
+      path: /demo
+      headers:
+        Host: ws.example
+    udp: true
+  - name: JP Demo 20
+    type: ss
+    server: node-20.entry.zone-2.example
+    port: 32020
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: HK Demo 21
+    type: vmess
+    server: node-21.entry.zone-2.example
+    port: 32021
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: false
+    skip-cert-verify: false
+    network: ws
+    ws-opts:
+      path: /demo
+      headers:
+        Host: ws.example
+    udp: true
+  - name: JP Demo 22
+    type: ss
+    server: node-22.entry.zone-2.example
+    port: 32022
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: SG Demo 23 x2
+    type: ss
+    server: node-23.entry.zone-2.example
+    port: 32023
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: SG Demo 24 x2
+    type: ss
+    server: node-24.entry.zone-2.example
+    port: 32024
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: SG Demo 25 x2
+    type: ss
+    server: node-25.entry.zone-2.example
+    port: 32025
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: TW Demo 26 x2
+    type: ss
+    server: node-26.entry.zone-2.example
+    port: 32026
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: US Demo 27 x1.5
+    type: ss
+    server: node-27.entry.zone-2.example
+    port: 32027
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: US Demo 28 x1.5
+    type: ss
+    server: node-28.entry.zone-2.example
+    port: 32028
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: UK Demo 29
+    type: ss
+    server: node-29.entry.zone-2.example
+    port: 32029
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: Other Demo 30
+    type: ss
+    server: node-30.entry.zone-2.example
+    port: 32030
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: Other Demo 31
+    type: ss
+    server: node-31.entry.zone-2.example
+    port: 32031
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: Other Demo 32
+    type: ss
+    server: node-32.entry.zone-2.example
+    port: 32032
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: KR Demo 33
+    type: ss
+    server: node-33.entry.zone-2.example
+    port: 32033
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: Other Demo 34
+    type: ss
+    server: node-34.entry.zone-2.example
+    port: 32034
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: DE Demo 35
+    type: ss
+    server: node-35.entry.zone-2.example
+    port: 32035
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: CA Demo 36
+    type: ss
+    server: node-36.entry.zone-2.example
+    port: 32036
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: AU Demo 37
+    type: ss
+    server: node-37.entry.zone-2.example
+    port: 32037
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: FR Demo 38
+    type: ss
+    server: node-38.entry.zone-2.example
+    port: 32038
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: Other Demo 39
+    type: ss
+    server: node-39.entry.zone-2.example
+    port: 32039
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: JP Demo 40
+    type: vmess
+    server: node-40.other.example
+    port: 32040
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: true
+    skip-cert-verify: false
+    udp: true
+  - name: JP Demo 41
+    type: vmess
+    server: node-41.other.example
+    port: 32041
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: false
+    skip-cert-verify: false
+    udp: true
+  - name: JP Demo 42
+    type: vmess
+    server: node-42.other.example
+    port: 32040
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: true
+    skip-cert-verify: false
+    udp: true
+  - name: JP Demo 43
+    type: vmess
+    server: node-43.other.example
+    port: 32042
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: false
+    skip-cert-verify: false
+    udp: true
+  - name: JP Demo 44
+    type: vmess
+    server: node-44.other.example
+    port: 32043
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: false
+    skip-cert-verify: false
+    udp: true
+  - name: JP Demo 45
+    type: vmess
+    server: node-45.other.example
+    port: 32044
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: true
+    skip-cert-verify: false
+    udp: true
+  - name: JP Demo 46
+    type: vmess
+    server: node-46.other.example
+    port: 32044
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: false
+    skip-cert-verify: false
+    udp: true
+proxy-groups:
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🔰 模式选择
+    type: select
+    proxies:
+      - ⚙️ 节点选择
+      - ♻️ 延迟选优
+      - 🚑 故障转移
+      - ⚖️ 负载均衡(散列)
+      - ☁️ 负载均衡(轮询)
+      - 🔗 全局直连
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: ⚙️ 节点选择
+    type: select
+    proxies:
+      - 🇦🇺 澳大利亚节点
+      - 🇨🇦 加拿大节点
+      - 🇩🇪 德国节点
+      - 🇫🇷 法国节点
+      - 🇬🇧 英国节点
+      - 🇭🇰 香港节点
+      - 🇯🇵 日本节点
+      - 🇰🇷 韩国节点
+      - 🇸🇬 新加坡节点
+      - 🇹🇼 台湾节点
+      - 🇺🇸 美国节点
+      - 🏳️ 未知节点
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🌍 国外媒体
+    type: select
+    proxies:
+      - 🔰 模式选择
+      - ⚙️ 节点选择
+      - ♻️ 延迟选优
+      - 🚑 故障转移
+      - ⚖️ 负载均衡(散列)
+      - ☁️ 负载均衡(轮询)
+      - 🔗 全局直连
+      - 🇦🇺 澳大利亚节点
+      - 🇨🇦 加拿大节点
+      - 🇩🇪 德国节点
+      - 🇫🇷 法国节点
+      - 🇬🇧 英国节点
+      - 🇭🇰 香港节点
+      - 🇯🇵 日本节点
+      - 🇰🇷 韩国节点
+      - 🇸🇬 新加坡节点
+      - 🇹🇼 台湾节点
+      - 🇺🇸 美国节点
+      - 🏳️ 未知节点
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 💸 AI Services
+    type: select
+    proxies:
+      - 🔰 模式选择
+      - ⚙️ 节点选择
+      - ♻️ 延迟选优
+      - 🚑 故障转移
+      - ⚖️ 负载均衡(散列)
+      - ☁️ 负载均衡(轮询)
+      - 🔗 全局直连
+      - 🇦🇺 澳大利亚节点
+      - 🇨🇦 加拿大节点
+      - 🇩🇪 德国节点
+      - 🇫🇷 法国节点
+      - 🇬🇧 英国节点
+      - 🇭🇰 香港节点
+      - 🇯🇵 日本节点
+      - 🇰🇷 韩国节点
+      - 🇸🇬 新加坡节点
+      - 🇹🇼 台湾节点
+      - 🇺🇸 美国节点
+      - 🏳️ 未知节点
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 💸 Google AI Services
+    type: select
+    proxies:
+      - 🔰 模式选择
+      - ⚙️ 节点选择
+      - ♻️ 延迟选优
+      - 🚑 故障转移
+      - ⚖️ 负载均衡(散列)
+      - ☁️ 负载均衡(轮询)
+      - 🔗 全局直连
+      - 🇦🇺 澳大利亚节点
+      - 🇨🇦 加拿大节点
+      - 🇩🇪 德国节点
+      - 🇫🇷 法国节点
+      - 🇬🇧 英国节点
+      - 🇭🇰 香港节点
+      - 🇯🇵 日本节点
+      - 🇰🇷 韩国节点
+      - 🇸🇬 新加坡节点
+      - 🇹🇼 台湾节点
+      - 🇺🇸 美国节点
+      - 🏳️ 未知节点
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🪙 Bybit
+    type: select
+    proxies:
+      - 🔰 模式选择
+      - ⚙️ 节点选择
+      - ♻️ 延迟选优
+      - 🚑 故障转移
+      - ⚖️ 负载均衡(散列)
+      - ☁️ 负载均衡(轮询)
+      - 🔗 全局直连
+      - 🇦🇺 澳大利亚节点
+      - 🇨🇦 加拿大节点
+      - 🇩🇪 德国节点
+      - 🇫🇷 法国节点
+      - 🇬🇧 英国节点
+      - 🇭🇰 香港节点
+      - 🇯🇵 日本节点
+      - 🇰🇷 韩国节点
+      - 🇸🇬 新加坡节点
+      - 🇹🇼 台湾节点
+      - 🇺🇸 美国节点
+      - 🏳️ 未知节点
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🅿️ PikPak
+    type: select
+    proxies:
+      - 🔰 模式选择
+      - ⚙️ 节点选择
+      - ♻️ 延迟选优
+      - 🚑 故障转移
+      - ⚖️ 负载均衡(散列)
+      - ☁️ 负载均衡(轮询)
+      - 🔗 全局直连
+      - 🇦🇺 澳大利亚节点
+      - 🇨🇦 加拿大节点
+      - 🇩🇪 德国节点
+      - 🇫🇷 法国节点
+      - 🇬🇧 英国节点
+      - 🇭🇰 香港节点
+      - 🇯🇵 日本节点
+      - 🇰🇷 韩国节点
+      - 🇸🇬 新加坡节点
+      - 🇹🇼 台湾节点
+      - 🇺🇸 美国节点
+      - 🏳️ 未知节点
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 📲 电报消息
+    type: select
+    proxies:
+      - 🔰 模式选择
+      - ⚙️ 节点选择
+      - ♻️ 延迟选优
+      - 🚑 故障转移
+      - ⚖️ 负载均衡(散列)
+      - ☁️ 负载均衡(轮询)
+      - 🔗 全局直连
+      - 🇦🇺 澳大利亚节点
+      - 🇨🇦 加拿大节点
+      - 🇩🇪 德国节点
+      - 🇫🇷 法国节点
+      - 🇬🇧 英国节点
+      - 🇭🇰 香港节点
+      - 🇯🇵 日本节点
+      - 🇰🇷 韩国节点
+      - 🇸🇬 新加坡节点
+      - 🇹🇼 台湾节点
+      - 🇺🇸 美国节点
+      - 🏳️ 未知节点
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 📢 谷歌服务
+    type: select
+    proxies:
+      - 🔰 模式选择
+      - ⚙️ 节点选择
+      - ♻️ 延迟选优
+      - 🚑 故障转移
+      - ⚖️ 负载均衡(散列)
+      - ☁️ 负载均衡(轮询)
+      - 🔗 全局直连
+      - 🇦🇺 澳大利亚节点
+      - 🇨🇦 加拿大节点
+      - 🇩🇪 德国节点
+      - 🇫🇷 法国节点
+      - 🇬🇧 英国节点
+      - 🇭🇰 香港节点
+      - 🇯🇵 日本节点
+      - 🇰🇷 韩国节点
+      - 🇸🇬 新加坡节点
+      - 🇹🇼 台湾节点
+      - 🇺🇸 美国节点
+      - 🏳️ 未知节点
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🍎 苹果服务
+    type: select
+    proxies:
+      - 🔰 模式选择
+      - ⚙️ 节点选择
+      - ♻️ 延迟选优
+      - 🚑 故障转移
+      - ⚖️ 负载均衡(散列)
+      - ☁️ 负载均衡(轮询)
+      - 🔗 全局直连
+      - 🇦🇺 澳大利亚节点
+      - 🇨🇦 加拿大节点
+      - 🇩🇪 德国节点
+      - 🇫🇷 法国节点
+      - 🇬🇧 英国节点
+      - 🇭🇰 香港节点
+      - 🇯🇵 日本节点
+      - 🇰🇷 韩国节点
+      - 🇸🇬 新加坡节点
+      - 🇹🇼 台湾节点
+      - 🇺🇸 美国节点
+      - 🏳️ 未知节点
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: Ⓜ️ 微软服务
+    type: select
+    proxies:
+      - 🔰 模式选择
+      - ⚙️ 节点选择
+      - ♻️ 延迟选优
+      - 🚑 故障转移
+      - ⚖️ 负载均衡(散列)
+      - ☁️ 负载均衡(轮询)
+      - 🔗 全局直连
+      - 🇦🇺 澳大利亚节点
+      - 🇨🇦 加拿大节点
+      - 🇩🇪 德国节点
+      - 🇫🇷 法国节点
+      - 🇬🇧 英国节点
+      - 🇭🇰 香港节点
+      - 🇯🇵 日本节点
+      - 🇰🇷 韩国节点
+      - 🇸🇬 新加坡节点
+      - 🇹🇼 台湾节点
+      - 🇺🇸 美国节点
+      - 🏳️ 未知节点
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🇨🇳 国内网站
+    type: select
+    proxies:
+      - 🔗 全局直连
+      - 🔰 模式选择
+      - ⚙️ 节点选择
+      - ♻️ 延迟选优
+      - 🚑 故障转移
+      - ⚖️ 负载均衡(散列)
+      - ☁️ 负载均衡(轮询)
+      - 🇦🇺 澳大利亚节点
+      - 🇨🇦 加拿大节点
+      - 🇩🇪 德国节点
+      - 🇫🇷 法国节点
+      - 🇬🇧 英国节点
+      - 🇭🇰 香港节点
+      - 🇯🇵 日本节点
+      - 🇰🇷 韩国节点
+      - 🇸🇬 新加坡节点
+      - 🇹🇼 台湾节点
+      - 🇺🇸 美国节点
+      - 🏳️ 未知节点
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🇦🇺 澳大利亚节点
+    type: select
+    proxies:
+      - AU Demo 37
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🇨🇦 加拿大节点
+    type: select
+    proxies:
+      - CA Demo 36
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🇩🇪 德国节点
+    type: select
+    proxies:
+      - DE Demo 35
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🇫🇷 法国节点
+    type: select
+    proxies:
+      - FR Demo 38
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🇬🇧 英国节点
+    type: select
+    proxies:
+      - UK Demo 29
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🇭🇰 香港节点
+    type: select
+    proxies:
+      - HK Demo 01
+      - HK Demo 03
+      - HK Demo 05
+      - HK Demo 07
+      - HK Demo 09
+      - HK Demo 11 x0.8
+      - HK Demo 13 x0.8
+      - HK Demo 15 x0.8
+      - HK Demo 17
+      - HK Demo 19
+      - HK Demo 21
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🇯🇵 日本节点
+    type: select
+    proxies:
+      - JP Demo 02
+      - JP Demo 04
+      - JP Demo 06
+      - JP Demo 08
+      - JP Demo 10 x0.01
+      - JP Demo 12 x0.01
+      - JP Demo 14
+      - JP Demo 16
+      - JP Demo 18
+      - JP Demo 20
+      - JP Demo 22
+      - JP Demo 40
+      - JP Demo 41
+      - JP Demo 42
+      - JP Demo 43
+      - JP Demo 44
+      - JP Demo 45
+      - JP Demo 46
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🇰🇷 韩国节点
+    type: select
+    proxies:
+      - KR Demo 33
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🇸🇬 新加坡节点
+    type: select
+    proxies:
+      - SG Demo 23 x2
+      - SG Demo 24 x2
+      - SG Demo 25 x2
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🇹🇼 台湾节点
+    type: select
+    proxies:
+      - TW Demo 26 x2
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🇺🇸 美国节点
+    type: select
+    proxies:
+      - US Demo 27 x1.5
+      - US Demo 28 x1.5
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🏳️ 未知节点
+    type: select
+    proxies:
+      - Other Demo 30
+      - Other Demo 31
+      - Other Demo 32
+      - Other Demo 34
+      - Other Demo 39
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: ♻️ 延迟选优
+    type: url-test
+    tolerance: 50
+    include-all: true
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🚑 故障转移
+    type: fallback
+    include-all: true
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: ⚖️ 负载均衡(散列)
+    type: load-balance
+    strategy: consistent-hashing
+    include-all: true
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: ☁️ 负载均衡(轮询)
+    type: load-balance
+    strategy: round-robin
+    include-all: true
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🔗 全局直连
+    type: select
+    proxies:
+      - DIRECT
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: ❌ 全局拦截
+    type: select
+    proxies:
+      - REJECT
+      - DIRECT
+  - interval: 0
+    timeout: 3000
+    url: https://www.google.com/generate_204
+    lazy: true
+    max-failed-times: 3
+    hidden: false
+    name: 🐟 漏网之鱼
+    type: select
+    proxies:
+      - 🔰 模式选择
+      - ⚙️ 节点选择
+      - ♻️ 延迟选优
+      - 🚑 故障转移
+      - ⚖️ 负载均衡(散列)
+      - ☁️ 负载均衡(轮询)
+      - 🔗 全局直连
+rules:
+  - DOMAIN,resolver-1.example,DIRECT
+  - AND,((DST-PORT,443),(NETWORK,UDP),(NOT,((GEOSITE,cn)))),REJECT
+  - AND,((DST-PORT,443),(NETWORK,UDP),(NOT,((GEOIP,cn)))),REJECT
+  - RULE-SET,openai,💸 AI Services
+  - RULE-SET,pikpak,🅿️ PikPak
+  - RULE-SET,bybit,🪙 Bybit
+  - RULE-SET,anthropic,💸 AI Services
+  - RULE-SET,google-gemini,💸 Google AI Services
+  - RULE-SET,xai,💸 AI Services
+  - RULE-SET,perplexity,💸 AI Services
+  - GEOSITE,microsoft@cn,🇨🇳 国内网站
+  - GEOSITE,apple@cn,🇨🇳 国内网站
+  - GEOSITE,category-games@cn,🇨🇳 国内网站
+  - RULE-SET,applications,🔗 全局直连
+  - RULE-SET,microsoft,Ⓜ️ 微软服务
+  - RULE-SET,icloud,🍎 苹果服务
+  - RULE-SET,apple,🍎 苹果服务
+  - RULE-SET,google,📢 谷歌服务
+  - RULE-SET,proxy,🔰 模式选择
+  - RULE-SET,gfw,🔰 模式选择
+  - RULE-SET,direct,🇨🇳 国内网站
+  - GEOSITE,private,🔗 全局直连
+  - RULE-SET,lancidr,🔗 全局直连,no-resolve
+  - RULE-SET,cncidr,🇨🇳 国内网站,no-resolve
+  - RULE-SET,telegramcidr,📲 电报消息,no-resolve
+  - GEOIP,private,🔗 全局直连,no-resolve
+  - GEOIP,LAN,🔗 全局直连,no-resolve
+  - GEOIP,CN,🇨🇳 国内网站,no-resolve
+  - MATCH,🐟 漏网之鱼
+bind-address: '*'
+profile:
+  store-selected: true
+  store-fake-ip: true
+tcp-concurrent: true
+geodata-loader: standard
+geo-auto-update: true
+geo-update-interval: 24
+geox-url:
+  geoip: https://geosite.example.invalid/geoip.dat
+  geosite: https://geosite.example.invalid/geosite.dat
+  mmdb: https://geosite.example.invalid/country.mmdb
+  asn: https://geosite.example.invalid/asn.mmdb
+geodata-mode: true
+rule-providers:
+  icloud:
+    type: http
+    format: yaml
+    interval: 86400
+    behavior: domain
+    url: https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/icloud.txt
+    path: ./ruleset/loyalsoldier/icloud.yaml
+  apple:
+    type: http
+    format: yaml
+    interval: 86400
+    behavior: domain
+    url: https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/apple.txt
+    path: ./ruleset/loyalsoldier/apple.yaml
+  google:
+    type: http
+    format: yaml
+    interval: 86400
+    behavior: domain
+    url: https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/google.txt
+    path: ./ruleset/loyalsoldier/google.yaml
+  proxy:
+    type: http
+    format: yaml
+    interval: 86400
+    behavior: domain
+    url: https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/proxy.txt
+    path: ./ruleset/loyalsoldier/proxy.yaml
+  direct:
+    type: http
+    format: yaml
+    interval: 86400
+    behavior: domain
+    url: https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/direct.txt
+    path: ./ruleset/loyalsoldier/direct.yaml
+  gfw:
+    type: http
+    format: yaml
+    interval: 86400
+    behavior: domain
+    url: https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/gfw.txt
+    path: ./ruleset/loyalsoldier/gfw.yaml
+  telegramcidr:
+    type: http
+    format: yaml
+    interval: 86400
+    behavior: ipcidr
+    url: >-
+      https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/telegramcidr.txt
+    path: ./ruleset/loyalsoldier/telegramcidr.yaml
+  cncidr:
+    type: http
+    format: yaml
+    interval: 86400
+    behavior: ipcidr
+    url: https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/cncidr.txt
+    path: ./ruleset/loyalsoldier/cncidr.yaml
+  lancidr:
+    type: http
+    format: yaml
+    interval: 86400
+    behavior: ipcidr
+    url: >-
+      https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/lancidr.txt
+    path: ./ruleset/loyalsoldier/lancidr.yaml
+  applications:
+    type: http
+    format: yaml
+    interval: 86400
+    behavior: classical
+    url: >-
+      https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/applications.txt
+    path: ./ruleset/loyalsoldier/applications.yaml
+  openai:
+    type: http
+    format: yaml
+    interval: 86400
+    behavior: classical
+    url: >-
+      https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/refs/heads/meta/geo/geosite/classical/openai.yaml
+    path: ./ruleset/MetaCubeX/openai.yaml
+  bybit:
+    type: http
+    format: yaml
+    interval: 86400
+    behavior: classical
+    url: >-
+      https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/refs/heads/meta/geo/geosite/classical/bybit.yaml
+    path: ./ruleset/MetaCubeX/bybit.yaml
+  pikpak:
+    type: http
+    format: yaml
+    interval: 86400
+    behavior: classical
+    url: >-
+      https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/refs/heads/meta/geo/geosite/classical/pikpak.yaml
+    path: ./ruleset/MetaCubeX/pikpak.yaml
+  anthropic:
+    type: http
+    format: yaml
+    interval: 86400
+    behavior: classical
+    url: >-
+      https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/refs/heads/meta/geo/geosite/classical/anthropic.yaml
+    path: ./ruleset/MetaCubeX/anthropic.yaml
+  google-gemini:
+    type: http
+    format: yaml
+    interval: 86400
+    behavior: classical
+    url: >-
+      https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/refs/heads/meta/geo/geosite/classical/google-gemini.yaml
+    path: ./ruleset/MetaCubeX/google-gemini.yaml
+  xai:
+    type: http
+    format: yaml
+    interval: 86400
+    behavior: classical
+    url: >-
+      https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/refs/heads/meta/geo/geosite/classical/xai.yaml
+    path: ./ruleset/MetaCubeX/xai.yaml
+  perplexity:
+    type: http
+    format: yaml
+    interval: 86400
+    behavior: classical
+    url: >-
+      https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/refs/heads/meta/geo/geosite/classical/perplexity.yaml
+    path: ./ruleset/MetaCubeX/perplexity.yaml
+  microsoft:
+    type: http
+    format: yaml
+    interval: 86400
+    behavior: classical
+    url: >-
+      https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/refs/heads/meta/geo/geosite/classical/microsoft.yaml
+    path: ./ruleset/MetaCubeX/microsoft.yaml
+mixed-port: 7890

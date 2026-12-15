@@ -130,10 +130,10 @@ https://clash.jctaoo.com/sk-your-token
 
 | 功能 / 配置 | 当前项目行为 | 能力范围与适配边界 |
 | --- | --- | --- |
-| 落地代理：`dialer-proxy` | Mihomo 和 Stash 共用 SOCKS5 落地节点与独立选择组，前置引用机场地区组；Stash 分支同时为落地域名生成 DNS 策略，并移除生成的 SVG 图标 | [Mihomo 支持](https://wiki.metacubex.one/config/proxies/dialer-proxy/)；[Stash 支持节点或策略组作为前置](https://stash.wiki/proxy-protocols/dialer-proxy)，要求 iOS/tvOS 3.2.5+、macOS 4.1+。服务按 User-Agent 识别客户端，未校验版本；Stash 配置生成与 Token 路由已覆盖测试，尚未实机验证出口连通性 |
+| 落地代理：`dialer-proxy` | Mihomo 和 Stash 共用 SOCKS5 落地节点与独立选择组，前置引用机场地区组；落地域名沿用现有 DNS 规则，Stash 分支移除生成的 SVG 图标 | [Mihomo 支持](https://wiki.metacubex.one/config/proxies/dialer-proxy/)；[Stash 支持节点或策略组作为前置](https://stash.wiki/proxy-protocols/dialer-proxy)，要求 iOS/tvOS 3.2.5+、macOS 4.1+。服务按 User-Agent 识别客户端，未校验版本；Stash 配置生成与 Token 路由已覆盖测试，尚未实机验证出口连通性 |
 | `strict` DNS 方案：境外默认 DNS、国内域名分流及直连出口 DNS | Mihomo 分支输出 `direct-nameserver`、`direct-nameserver-follow-policy` 和国内集合的 `nameserver-policy`；Stash 分支目前固定使用国内 DNS | 这是当前生成器两套方案的差异。Mihomo 的字段含义见 [DNS 文档](https://wiki.metacubex.one/config/dns/)；不能仅据本项目的回退处理断言 Stash 无法实现类似 DNS 分流 |
-| DNS 查询跟随路由 | Mihomo 使用 `respect-rules: true`；Stash 使用 `follow-rule: true` | 两者均有相应能力，字段不同，分别见 [Mihomo DNS](https://wiki.metacubex.one/config/dns/) 与 [Stash DNS](https://stash.wiki/features/dns-server)；不能把 `respect-rules` 这个字段名等同于所有客户端的通用格式 |
-| 代理服务器域名的专用 DNS | Mihomo 输出 `proxy-server-nameserver`；Stash 分支目前把每个代理服务器域名加入 `nameserver-policy` | [现行 Stash 文档](https://stash.wiki/features/dns-server) 已列出 `proxy-server-nameserver`，要求 iOS/tvOS 3.6+、macOS 4.3+。项目尚未按这些版本切换为该字段 |
+| DNS 查询跟随路由 | [Mihomo](https://wiki.metacubex.one/config/dns/) 使用 `respect-rules: true`，兼容分支改为给普通 DNS 上游追加 `#RULES` 或 `&RULES`。 [Stash](https://stash.wiki/features/dns-server) 保持 `follow-rule: true` | 机场 DNS 上游按域名或 IP 优先直连，访问同一地址的其他连接也会直连 |
+| 代理服务器域名的专用 DNS | [Mihomo 1.19.20+](https://github.com/MetaCubeX/mihomo/blob/v1.19.20/config/config.go)、内核版本未知的 Mihomo 客户端和 [Stash 5.1+](https://stash.wiki/features/dns-server) 使用节点专用字段 | Stash 旧版或版本未知、旧版 Mihomo 裸核有匹配策略时，使用普通 `nameserver-policy`，也会影响同域名的应用查询 |
 | DNS 的 `geosite:` 集合引用 | Mihomo 在 `fake-ip-filter`、`nameserver-policy` 中直接引用集合；Stash 分支读取 geosite 数据中的 `private`、`connectivity-check` 并展开域名条目 | [现行 Stash 文档](https://stash.wiki/features/dns-server) 也支持这些 DNS 集合引用。当前展开属于保留的适配方式，不应写成所有 Stash 版本都不支持 `geosite:`；这里也没有展开路由中的全部 `GEOSITE` 规则 |
 | 路由中的 `GEOSITE`、`AND`、`NOT` | 两个分支共用规则生成器，直接保留域名集合规则和逻辑规则 | [Mihomo 路由文档](https://wiki.metacubex.one/config/rules/) 和 [Stash 规则文档](https://stash.wiki/rules/rule-types) 均列出这些规则能力。这些规则没有转换为旧 Clash 的兼容格式 |
 | QUIC 拦截中的 `NETWORK,UDP` | 启用禁用 QUIC 选项时，两个分支都输出包含 `DST-PORT,443`、`NETWORK,UDP` 和 `GEOSITE`/`GEOIP` 的组合规则 | 规则按 Mihomo 语法生成。[Stash 文档的 QUIC 示例](https://stash.wiki/rules/rule-types) 使用 `SCRIPT` 判断 `network` 和 `dst_port`；本项目没有转成该写法，尚未确认现有组合规则在 Stash 上的兼容性 |
@@ -143,6 +143,8 @@ https://clash.jctaoo.com/sk-your-token
 | 策略组 SVG 图标 | Mihomo 分支保留 SVG `icon`；Stash 分支删除生成的 SVG 图标 | 这是客户端显示适配。[Stash 图标文档](https://stash.wiki/configuration/proxy-group-icon) 列出的格式为 JPG、PNG；本项目没有生成对应的替代图片 |
 | 自动补充 TUN 配置 | ClashX.Meta 写入 macOS 的 `utun6`、`gVisor` 等配置；Windows 裸 Mihomo 写入 `Mihomo` 设备、`gvisor`、自动路由和严格路由等配置；其他客户端没有这个自动补充分支 | 属于客户端和平台差异。TUN 本身并非 Mihomo 独有，旧 Clash Premium 的 [历史功能列表](https://en.clash.wiki/premium/introduction.html) 也包含 TUN；当前项目没有为所有客户端生成统一 TUN 配置 |
 | 裸核心控制接口与面板 | 识别为裸 Mihomo 时，补充 `external-controller`、`external-ui`、`external-ui-url`、`external-ui-name` 和 `external-controller-cors`，使用 zashboard | 当前自动配置面向裸 Mihomo。外部控制接口这个概念不等于 Mihomo 独有；具体面板下载和 CORS 字段按 [Mihomo 全局配置](https://wiki.metacubex.one/config/general/) 生成 |
+
+两种订阅模式均从非空的 `proxy-server-nameserver-policy` 提取匹配机场节点的规则，缺失或为空时才读取 `nameserver-policy`。支持精确域名、`+.` 后缀和 `*.` 单级通配。未命中的机场节点优先使用机场的 `proxy-server-nameserver`，机场未指定时使用国内 DoH。兼容模式下，Mihomo 和 Stash 均为未命中的机场节点逐域写入默认 DNS。命中后解析失败不会自动加入公共 DNS。
 
 ### 旧 Clash 的链式代理
 
@@ -392,6 +394,20 @@ pnpm run cli delete sk-your-token
 pnpm test
 pnpm run test:watch
 ```
+
+### 订阅转换快照
+
+`pnpm test` 会用脱敏订阅 [airport.yaml](tests/fixtures/airport.yaml) 生成完整 YAML，与 [已保存的快照](tests/__snapshots__/) 逐字比较，包括规则顺序。新旧 Mihomo、新旧 Stash 和两种落地代理场景还会比较无 Token 请求与 Token 缓存命中的输出。Clash Verge 场景单独检查节点过滤、直连 DNS 和路由选项。
+
+只运行快照测试可执行 `pnpm exec vitest run tests/conversion-snapshots.test.ts`。遇到差异先检查失败输出。确认转换行为需要改变后，再更新快照并审阅差异。
+
+```bash
+pnpm exec vitest run tests/conversion-snapshots.test.ts -u
+git diff -- tests/__snapshots__/
+pnpm test
+```
+
+新增场景时请一并提交对应的 YAML。快照会保留完整节点信息，只使用脱敏订阅和虚构凭据。
 
 ## 🎯 TODO
 

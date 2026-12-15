@@ -1,0 +1,596 @@
+# Synthetic Clash fixture for offline conversion tests only.
+# Node and group references preserved. One rule per type, target and no-resolve combination.
+port: 7890
+socks-port: 7891
+allow-lan: false
+mode: rule
+log-level: warning
+external-controller: 127.0.0.1:9090
+unified-delay: true
+hosts:
+  local-a.example: 203.0.113.10
+  local-b.example: 203.0.113.11
+dns:
+  enable: true
+  use-hosts: true
+  default-nameserver:
+    - 192.0.2.100
+    - 192.0.2.101
+    - 192.0.2.102
+    - 192.0.2.103
+    - 192.0.2.104
+    - 192.0.2.105
+    - 192.0.2.106
+    - 192.0.2.107
+    - 192.0.2.108
+  nameserver:
+    - https://dns-1.example/dns-query
+    - https://dns-2.example/dns-query
+    - https://dns-3.example/dns-query
+    - https://dns-4.example/dns-query
+    - https://dns-5.example/dns-query
+    - https://dns-6.example/dns-query
+    - https://dns-7.example/dns-query
+  nameserver-policy:
+    +.zone-1.example: tcp://resolver-1.example:5353
+    +.zone-2.example: tcp://resolver-1.example:5353
+proxies:
+  - name: HK Demo 01
+    type: ss
+    server: node-01.entry.zone-2.example
+    port: 32001
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: JP Demo 02
+    type: ss
+    server: node-02.entry.zone-2.example
+    port: 32002
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: HK Demo 03
+    type: ss
+    server: node-03.entry.zone-2.example
+    port: 32003
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: JP Demo 04
+    type: ss
+    server: node-04.entry.zone-2.example
+    port: 32004
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: HK Demo 05
+    type: ss
+    server: node-05.entry.zone-2.example
+    port: 32005
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: JP Demo 06
+    type: ss
+    server: node-06.entry.zone-2.example
+    port: 32006
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: HK Demo 07
+    type: ss
+    server: node-07.entry.zone-2.example
+    port: 32007
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: JP Demo 08
+    type: ss
+    server: node-08.entry.zone-2.example
+    port: 32008
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: HK Demo 09
+    type: ss
+    server: node-09.entry.zone-2.example
+    port: 32009
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: JP Demo 10 x0.01
+    type: vmess
+    server: node-10.other.example
+    port: 32010
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: false
+    skip-cert-verify: false
+    udp: true
+  - name: HK Demo 11 x0.8
+    type: ss
+    server: node-11.entry.zone-2.example
+    port: 32011
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: JP Demo 12 x0.01
+    type: vmess
+    server: node-12.other.example
+    port: 32012
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: false
+    skip-cert-verify: false
+    udp: true
+  - name: HK Demo 13 x0.8
+    type: ss
+    server: node-13.entry.zone-2.example
+    port: 32013
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: JP Demo 14
+    type: ss
+    server: node-14.entry.zone-2.example
+    port: 32014
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: HK Demo 15 x0.8
+    type: ss
+    server: node-15.entry.zone-2.example
+    port: 32015
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: JP Demo 16
+    type: ss
+    server: node-16.entry.zone-2.example
+    port: 32016
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: HK Demo 17
+    type: vmess
+    server: node-17.entry.zone-2.example
+    port: 32017
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: false
+    skip-cert-verify: false
+    udp: true
+  - name: JP Demo 18
+    type: ss
+    server: node-18.entry.zone-2.example
+    port: 32018
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: HK Demo 19
+    type: vmess
+    server: node-19.entry.zone-2.example
+    port: 32019
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: false
+    skip-cert-verify: false
+    network: ws
+    ws-opts:
+      path: /demo
+      headers:
+        Host: ws.example
+    udp: true
+  - name: JP Demo 20
+    type: ss
+    server: node-20.entry.zone-2.example
+    port: 32020
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: HK Demo 21
+    type: vmess
+    server: node-21.entry.zone-2.example
+    port: 32021
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: false
+    skip-cert-verify: false
+    network: ws
+    ws-opts:
+      path: /demo
+      headers:
+        Host: ws.example
+    udp: true
+  - name: JP Demo 22
+    type: ss
+    server: node-22.entry.zone-2.example
+    port: 32022
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: SG Demo 23 x2
+    type: ss
+    server: node-23.entry.zone-2.example
+    port: 32023
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: SG Demo 24 x2
+    type: ss
+    server: node-24.entry.zone-2.example
+    port: 32024
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: SG Demo 25 x2
+    type: ss
+    server: node-25.entry.zone-2.example
+    port: 32025
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: TW Demo 26 x2
+    type: ss
+    server: node-26.entry.zone-2.example
+    port: 32026
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: US Demo 27 x1.5
+    type: ss
+    server: node-27.entry.zone-2.example
+    port: 32027
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: US Demo 28 x1.5
+    type: ss
+    server: node-28.entry.zone-2.example
+    port: 32028
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: UK Demo 29
+    type: ss
+    server: node-29.entry.zone-2.example
+    port: 32029
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: Other Demo 30
+    type: ss
+    server: node-30.entry.zone-2.example
+    port: 32030
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: Other Demo 31
+    type: ss
+    server: node-31.entry.zone-2.example
+    port: 32031
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: Other Demo 32
+    type: ss
+    server: node-32.entry.zone-2.example
+    port: 32032
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: KR Demo 33
+    type: ss
+    server: node-33.entry.zone-2.example
+    port: 32033
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: Other Demo 34
+    type: ss
+    server: node-34.entry.zone-2.example
+    port: 32034
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: DE Demo 35
+    type: ss
+    server: node-35.entry.zone-2.example
+    port: 32035
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: CA Demo 36
+    type: ss
+    server: node-36.entry.zone-2.example
+    port: 32036
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: AU Demo 37
+    type: ss
+    server: node-37.entry.zone-2.example
+    port: 32037
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: FR Demo 38
+    type: ss
+    server: node-38.entry.zone-2.example
+    port: 32038
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: Other Demo 39
+    type: ss
+    server: node-39.entry.zone-2.example
+    port: 32039
+    cipher: aes-128-gcm
+    password: dummy-password-for-tests
+    udp: true
+  - name: JP Demo 40
+    type: vmess
+    server: node-40.other.example
+    port: 32040
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: true
+    skip-cert-verify: false
+    udp: true
+  - name: JP Demo 41
+    type: vmess
+    server: node-41.other.example
+    port: 32041
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: false
+    skip-cert-verify: false
+    udp: true
+  - name: JP Demo 42
+    type: vmess
+    server: node-42.other.example
+    port: 32040
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: true
+    skip-cert-verify: false
+    udp: true
+  - name: JP Demo 43
+    type: vmess
+    server: node-43.other.example
+    port: 32042
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: false
+    skip-cert-verify: false
+    udp: true
+  - name: JP Demo 44
+    type: vmess
+    server: node-44.other.example
+    port: 32043
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: false
+    skip-cert-verify: false
+    udp: true
+  - name: JP Demo 45
+    type: vmess
+    server: node-45.other.example
+    port: 32044
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: true
+    skip-cert-verify: false
+    udp: true
+  - name: JP Demo 46
+    type: vmess
+    server: node-46.other.example
+    port: 32044
+    uuid: 00000000-0000-4000-8000-000000000001
+    alterId: 0
+    cipher: auto
+    tls: false
+    skip-cert-verify: false
+    udp: true
+proxy-groups:
+  - name: Group 01
+    type: select
+    proxies:
+      - HK Demo 01
+      - JP Demo 02
+      - HK Demo 03
+      - JP Demo 04
+      - HK Demo 05
+      - JP Demo 06
+      - HK Demo 07
+      - JP Demo 08
+      - HK Demo 09
+      - JP Demo 10 x0.01
+      - HK Demo 11 x0.8
+      - JP Demo 12 x0.01
+      - HK Demo 13 x0.8
+      - JP Demo 14
+      - HK Demo 15 x0.8
+      - JP Demo 16
+      - HK Demo 17
+      - JP Demo 18
+      - HK Demo 19
+      - JP Demo 20
+      - HK Demo 21
+      - JP Demo 22
+      - SG Demo 23 x2
+      - SG Demo 24 x2
+      - SG Demo 25 x2
+      - TW Demo 26 x2
+      - US Demo 27 x1.5
+      - US Demo 28 x1.5
+      - UK Demo 29
+      - Other Demo 30
+      - Other Demo 31
+      - Other Demo 32
+      - KR Demo 33
+      - Other Demo 34
+      - DE Demo 35
+      - CA Demo 36
+      - AU Demo 37
+      - FR Demo 38
+      - Other Demo 39
+      - JP Demo 40
+      - JP Demo 41
+      - JP Demo 42
+      - JP Demo 43
+      - JP Demo 44
+      - JP Demo 45
+      - JP Demo 46
+      - DIRECT
+  - name: Group 02
+    type: select
+    proxies:
+      - DIRECT
+      - HK Demo 01
+      - HK Demo 03
+      - HK Demo 05
+      - HK Demo 07
+      - HK Demo 09
+      - HK Demo 11 x0.8
+      - HK Demo 13 x0.8
+      - HK Demo 15 x0.8
+      - HK Demo 17
+      - HK Demo 19
+      - HK Demo 21
+      - TW Demo 26 x2
+  - name: Group 03
+    type: select
+    proxies:
+      - Group 01
+      - TW Demo 26 x2
+      - DIRECT
+  - name: Group 04
+    type: select
+    proxies:
+      - DIRECT
+      - Group 01
+      - Other Demo 30
+      - Other Demo 31
+      - Other Demo 32
+      - Other Demo 34
+  - name: Group 05
+    type: select
+    proxies:
+      - Group 01
+      - Other Demo 30
+      - Other Demo 31
+      - Other Demo 32
+      - Other Demo 34
+      - DIRECT
+  - name: Group 06
+    type: select
+    proxies:
+      - Group 01
+      - DIRECT
+  - name: Group 07
+    type: select
+    proxies:
+      - Group 01
+      - DIRECT
+      - JP Demo 02
+      - JP Demo 04
+      - JP Demo 06
+      - JP Demo 08
+      - JP Demo 10 x0.01
+      - JP Demo 12 x0.01
+      - JP Demo 14
+      - JP Demo 16
+      - JP Demo 18
+      - JP Demo 20
+      - JP Demo 22
+      - JP Demo 40
+      - JP Demo 41
+      - JP Demo 42
+      - JP Demo 43
+      - JP Demo 44
+      - JP Demo 45
+      - JP Demo 46
+      - HK Demo 01
+      - HK Demo 03
+      - HK Demo 05
+      - HK Demo 07
+      - HK Demo 09
+      - HK Demo 11 x0.8
+      - HK Demo 13 x0.8
+      - HK Demo 15 x0.8
+      - HK Demo 17
+      - HK Demo 19
+      - HK Demo 21
+  - name: Group 08
+    type: select
+    proxies:
+      - DIRECT
+      - Group 01
+  - name: Group 09
+    type: select
+    proxies:
+      - DIRECT
+      - Group 01
+  - name: Group 10
+    type: select
+    proxies:
+      - REJECT
+      - DIRECT
+      - Group 01
+  - name: Group 11
+    type: select
+    proxies:
+      - Group 01
+      - DIRECT
+rules:
+  - DOMAIN,site-1.example,Group 02
+  - DOMAIN-SUFFIX,suffix-2.example,Group 02
+  - IP-CIDR,198.51.100.3/32,Group 02,no-resolve
+  - DOMAIN,site-4.example,Group 03
+  - DOMAIN-SUFFIX,suffix-5.example,Group 03
+  - DOMAIN-SUFFIX,suffix-6.example,Group 01
+  - DOMAIN-SUFFIX,suffix-7.example,Group 04
+  - DOMAIN-KEYWORD,demo-8,DIRECT
+  - DOMAIN-SUFFIX,suffix-9.example,DIRECT
+  - DOMAIN,site-10.example,Group 05
+  - DOMAIN-SUFFIX,suffix-11.example,Group 05
+  - DOMAIN-KEYWORD,demo-12,Group 07
+  - DOMAIN-SUFFIX,suffix-13.example,Group 07
+  - DOMAIN-SUFFIX,suffix-14.example,Group 08
+  - DOMAIN,site-15.example,Group 08
+  - DST-PORT,40016,DIRECT
+  - DOMAIN,site-17.example,DIRECT
+  - IP-CIDR,198.51.100.18/32,Group 01,no-resolve
+  - IP-CIDR6,2001:db8:1::19/128,Group 01,no-resolve
+  - DOMAIN-KEYWORD,demo-20,Group 01
+  - DOMAIN,site-21.example,Group 01
+  - DOMAIN,site-22.example,Group 09
+  - DOMAIN-SUFFIX,suffix-23.example,Group 09
+  - DOMAIN-KEYWORD,demo-24,Group 09
+  - IP-CIDR,198.51.100.25/32,Group 09,no-resolve
+  - IP-CIDR6,2001:db8:1::26/128,Group 09,no-resolve
+  - DOMAIN-SUFFIX,suffix-27.example,Group 06
+  - DOMAIN-KEYWORD,demo-28,Group 10
+  - DOMAIN-SUFFIX,suffix-29.example,Group 10
+  - DOMAIN,site-30.example,Group 10
+  - IP-CIDR,198.51.100.31/32,Group 10,no-resolve
+  - IP-CIDR,198.51.100.32/32,DIRECT,no-resolve
+  - IP-CIDR6,2001:db8:1::33/128,DIRECT,no-resolve
+  - IP-CIDR,198.51.100.34/32,REJECT,no-resolve
+  - IP-CIDR,198.51.100.35/32,Group 06
+  - IP-CIDR,198.51.100.36/32,Group 01
+  - GEOIP,CN,Group 09
+  - DOMAIN-KEYWORD,demo-38,Group 11
+  - MATCH,Group 11

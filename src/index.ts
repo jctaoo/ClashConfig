@@ -60,9 +60,9 @@ app.get(
     // Support X-Preview-UA for preview in browser
     const userAgent = c.req.header("X-Preview-UA") || c.req.header("User-Agent");
 
-    const [clientType, clientPlatform] = checkUserAgent(userAgent ?? "");
+    const client = checkUserAgent(userAgent ?? "");
 
-    if (!clientType) {
+    if (!client) {
       console.log("Blocked request with User-Agent:", userAgent);
       c.status(400);
       return c.text("Not supported, must request inside clash app");
@@ -82,8 +82,7 @@ app.get(
         const dnsPolicy = DNSPolicySchema.parse({ nameserver: params.nameserver, rules: params.rules });
 
         contentFinal = await convertSub(yamlContent, subHeaders.fileName ?? "Clash-Config-Sub", {
-          clientType,
-          clientPlatform,
+          ...client,
           dnsPolicy,
           disableQuic: params.quic,
           logLevel: params.level,
@@ -130,9 +129,9 @@ app.get(":token", async (c) => {
   const token = c.req.param("token");
   // Support X-Preview-UA for preview in browser
   const userAgent = c.req.header("X-Preview-UA") || c.req.header("User-Agent");
-  const [clientType, clientPlatform] = checkUserAgent(userAgent ?? "");
+  const client = checkUserAgent(userAgent ?? "");
 
-  if (!clientType) {
+  if (!client) {
     console.log("Blocked request with User-Agent:", userAgent);
     c.status(400);
     return c.text("Not supported, must request inside clash app");
@@ -147,8 +146,7 @@ app.get(":token", async (c) => {
     const logLevel = subInfo.logLevel ?? "warning";
 
     const contentFinal = await convertSub(content, subInfo.label, {
-      clientType,
-      clientPlatform,
+      ...client,
       filter: subInfo.filter,
       dnsPolicy,
       disableQuic: subInfo.disableQuic ?? true,

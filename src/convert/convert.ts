@@ -1,8 +1,9 @@
 import type { ClashSubInformation } from "../sub";
 import { dnsConfig, type DNSPolicy } from "./dns";
+import { extractNodeDnsPolicy } from "./node-dns-policy";
 import type { AnyJson } from "./type";
 import { generalConfig } from "./general";
-import { ClientType, isBareCore } from "../client";
+import { type ClientInfo, ClientType, isBareCore } from "../client";
 import { rules } from "./rules";
 import { REGIONS, regionGroupName } from "./regions";
 import { parseLandingProxies, type LandingProxy } from "../landingProxies";
@@ -322,20 +323,23 @@ function filterNodes(cfg: AnyJson, filter: ClashSubInformation["filter"]) {
   }
 }
 
-export function convertClashConfig(options: {
-  config: AnyJson;
-  profile: string;
-  clientType: ClientType;
-  clientPlatform: string | null;
+export interface ConversionOptions extends ClientInfo {
   dnsPolicy: DNSPolicy;
   disableQuic: boolean;
   logLevel: "debug" | "info" | "warning" | "error" | "silent";
+  filter?: ClashSubInformation["filter"];
+  landingProxies?: LandingProxy[];
+}
+
+interface ClashConfigOptions extends ConversionOptions {
+  config: AnyJson;
+  profile: string;
   extra: {
     lookupGeoSite: (code: string) => string[];
   };
-  filter?: ClashSubInformation["filter"];
-  landingProxies?: LandingProxy[];
-}): AnyJson {
+}
+
+export function convertClashConfig(options: ClashConfigOptions): AnyJson {
   const { config, dnsPolicy, disableQuic, logLevel, clientPlatform, clientType, extra, filter } = options;
 
   const landingProxies = parseLandingProxies(options.landingProxies);
@@ -348,6 +352,9 @@ export function convertClashConfig(options: {
     filterNodes(config, filter);
   }
 
+  // 仅匹配筛选后保留的机场节点，避免把落地服务器当成订阅节点。
+  const nodeDns = extractNodeDnsPolicy(config.dns, config.proxies);
+
   // General Config
   mergeConfig(config, generalConfig(bareCore, logLevel));
 
@@ -355,17 +362,15 @@ export function convertClashConfig(options: {
   replaceConfig(config, proxyGroups(config["proxies"], clientType !== ClientType.Stash, landingProxies));
 
   // Config DNS
-  config.dns = dnsConfig(
-    dnsPolicy.nameserver,
-    {
-      clientType,
-      proxies: config["proxies"],
-    },
-    extra.lookupGeoSite,
-  );
+  config.dns = dnsConfig(dnsPolicy.nameserver, options, nodeDns, extra.lookupGeoSite);
 
   // Config rules
-  replaceConfig(config, rules({ dnsRules: dnsPolicy.rules, disableQuic }));
+  // Add nodeDns.directRules to the front of rules,
+  // so that direct rules have higher priority than other rules.
+  // E.G. The DNS nameserver in proxy-server-nameserver from upstream provider should be accessed directly. (when follow-rules is on)
+  const routing = rules({ dnsRules: dnsPolicy.rules, disableQuic });
+  routing.rules.unshift(...nodeDns.directRules);
+  replaceConfig(config, routing);
 
   // remove hosts
   delete config["hosts"];
