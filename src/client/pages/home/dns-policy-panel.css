@@ -1,0 +1,18 @@
+.dns-card-dotfield {
+  --dns-dot: color-mix(in srgb, var(--border) 92%, var(--muted-foreground));
+
+  background-image: radial-gradient(circle, var(--dns-dot) 1.1px, transparent 1.1px);
+  background-size: 16px 16px;
+  opacity: 0.72;
+  mask-image: radial-gradient(
+    ellipse 76% 68% at 50% 60%,
+    var(--foreground) 22%,
+    color-mix(in srgb, var(--foreground) 52%, transparent) 56%,
+    transparent 94%
+  );
+}
+
+.dark .dns-card-dotfield {
+  --dns-dot: color-mix(in srgb, var(--border) 72%, var(--muted-foreground));
+  opacity: 0.58;
+}

@@ -1,10 +1,11 @@
 import { useId } from "react";
+import { DnsPolicyVisualizer } from "@/client/components/dns-visualizer/DnsPolicyVisualizer";
 import RubberSegment from "@/client/components/RubberSegment";
 import { Label } from "@/client/components/ui/label";
 import { useConfigStore } from "@/client/stores/config-store";
 import { dnsNameserverOptions, dnsRuleOptions, type DNSPolicy } from "@/convert/dns-policy";
 import { DnsDocs } from "./DnsDocs";
-import { DnsPolicyVisualizer } from "./DnsPolicyVisualizer";
+import "./dns-policy-panel.css";
 
 const nameserverLabels: Record<DNSPolicy["nameserver"], string> = { direct: "国内 DNS", strict: "国际 DNS" };
 const ruleLabels: Record<DNSPolicy["rules"], string> = { "always-resolve": "按 IP 分流", remote: "跳过主动解析" };
@@ -83,7 +84,6 @@ export function DnsPolicyPanel({ disabled }: { disabled: boolean }) {
 
   return (
     <div className="relative min-w-0">
-      {/* Feathered dot-grid backdrop radiating from the animation region across the entire DNS card */}
       <div
         className="dns-card-dotfield pointer-events-none absolute -inset-x-5 -inset-y-3 rounded-2xl sm:-inset-x-6 sm:-inset-y-4"
         aria-hidden="true"
@@ -109,7 +109,11 @@ export function DnsPolicyPanel({ disabled }: { disabled: boolean }) {
             onChange={(value) => updateFormValues({ dnsPolicy: { ...dnsPolicy, rules: value } })}
           />
         </div>
-        <DnsPolicyVisualizer nameserver={nameserver} rules={rules} disabled={disabled} />
+        <div
+          className="mt-7 mb-6 h-px bg-gradient-to-r from-transparent via-border/75 to-transparent sm:mt-8 sm:mb-7"
+          aria-hidden="true"
+        />
+        <DnsPolicyVisualizer {...dnsPolicy} disabled={disabled} />
         <DnsDocs nameserver={nameserver} rules={rules} />
       </div>
     </div>

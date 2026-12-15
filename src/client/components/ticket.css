@@ -1,0 +1,17 @@
+/* 阴影跟随票面轮廓，保留撕线两侧的透明缺口。 */
+.ticket {
+  filter: drop-shadow(0 8px 14px color-mix(in srgb, var(--navy) 8%, transparent))
+    drop-shadow(0 2px 4px color-mix(in srgb, var(--navy) 5%, transparent));
+}
+
+.dark .ticket {
+  filter: drop-shadow(0 10px 18px color-mix(in srgb, var(--navy) 60%, transparent))
+    drop-shadow(0 2px 6px color-mix(in srgb, var(--navy) 40%, transparent));
+}
+
+.ticket-seam {
+  mask-image:
+    radial-gradient(circle 7px at 0 50%, transparent 96%, var(--foreground) 100%),
+    radial-gradient(circle 7px at 100% 50%, transparent 96%, var(--foreground) 100%);
+  mask-composite: intersect;
+}

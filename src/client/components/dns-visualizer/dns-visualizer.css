@@ -1,0 +1,212 @@
+.dns-visualizer {
+  --dns-direct: var(--primary);
+  --dns-proxy: var(--chart-5);
+  --dns-caution: var(--warning);
+  --dns-leak: var(--destructive);
+  --dns-track-idle: color-mix(in srgb, var(--border) 88%, var(--muted-foreground));
+  --dns-casing-opacity: 0.14;
+  --dns-ambient-strength: 8%;
+  --dns-sheen-color: color-mix(in srgb, var(--white) 62%, transparent);
+}
+
+.dark .dns-visualizer {
+  --dns-casing-opacity: 0.22;
+  --dns-ambient-strength: 12%;
+  --dns-sheen-color: color-mix(in srgb, var(--white) 22%, transparent);
+}
+
+.dns-stage-ambient {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  transition: opacity 380ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dns-stage-ambient[data-layer="proxy"] {
+  background: radial-gradient(
+    ellipse 44% 52% at 84% 42%,
+    color-mix(in srgb, var(--dns-proxy) var(--dns-ambient-strength), transparent),
+    transparent 70%
+  );
+}
+
+.dns-stage-ambient[data-layer="direct"] {
+  background: radial-gradient(
+    ellipse 44% 52% at 84% 74%,
+    color-mix(in srgb, var(--dns-direct) var(--dns-ambient-strength), transparent),
+    transparent 70%
+  );
+}
+
+.dns-stage-ambient[data-layer="dns-direct"] {
+  background: radial-gradient(
+    ellipse 38% 42% at 48% 24%,
+    color-mix(in srgb, var(--dns-direct) var(--dns-ambient-strength), transparent),
+    transparent 72%
+  );
+}
+
+.dns-stage-ambient[data-layer="dns-caution"] {
+  background: radial-gradient(
+    ellipse 40% 44% at 48% 24%,
+    color-mix(in srgb, var(--dns-caution) calc(var(--dns-ambient-strength) + 2%), transparent),
+    transparent 72%
+  );
+}
+
+.dns-stage-ambient[data-layer="dns-leak"] {
+  background: radial-gradient(
+    ellipse 42% 46% at 48% 24%,
+    color-mix(in srgb, var(--dns-leak) calc(var(--dns-ambient-strength) + 3%), transparent),
+    transparent 72%
+  );
+}
+
+.dns-station-button {
+  overflow: hidden;
+  transition:
+    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dns-station-button::after {
+  content: "";
+  position: absolute;
+  inset: -40% auto -40% -70%;
+  width: 52%;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 18%, var(--dns-sheen-color) 50%, transparent 82%);
+  transform: translateX(0) skewX(-18deg);
+  opacity: 0;
+}
+
+.dns-station-button[data-hit="true"] {
+  animation: dns-station-impact 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dns-station-button[data-hit="true"]::after {
+  animation: dns-station-sheen 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dns-visualizer [data-tone="direct"] {
+  --tone-color: var(--dns-direct);
+}
+.dns-visualizer [data-tone="proxy"] {
+  --tone-color: var(--dns-proxy);
+}
+.dns-visualizer [data-tone="caution"] {
+  --tone-color: var(--dns-caution);
+}
+.dns-visualizer [data-tone="leak"] {
+  --tone-color: var(--dns-leak);
+}
+
+.dns-station-button[data-tone][data-active="true"] {
+  border-color: color-mix(in srgb, var(--tone-color) 68%, var(--border));
+  background-color: color-mix(in srgb, var(--tone-color) 11%, var(--card));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--tone-color) 22%, transparent),
+    0 3px 12px -4px color-mix(in srgb, var(--tone-color) 26%, transparent);
+}
+
+.dns-station-button[data-inspected="true"] {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 46%, transparent);
+}
+
+.dns-station-button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--ring) 58%, var(--border));
+}
+
+.dns-stage-step-pill,
+.dns-speed-pill,
+.dns-ticket-stamp {
+  --ink: var(--tone-color, var(--muted-foreground));
+  border: 1px solid color-mix(in srgb, var(--ink) 54%, var(--border));
+  background-color: color-mix(in srgb, var(--ink) 11%, var(--card));
+  color: color-mix(in srgb, var(--ink) 86%, var(--foreground));
+}
+
+.dns-ticket-stamp {
+  border-style: dashed;
+}
+
+/* 只裁切票面滑入的上沿，给另外三侧的阴影留出空间。 */
+.dns-ticket-chute {
+  clip-path: inset(0 -80px -80px -80px);
+}
+
+.dns-rail-confirmation {
+  stroke-dasharray: 26 280;
+  opacity: 0;
+  animation: dns-fiber-confirm 950ms cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+}
+
+@keyframes dns-station-impact {
+  0% {
+    transform: scale(1);
+  }
+  34% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes dns-station-sheen {
+  0% {
+    opacity: 0;
+    transform: translateX(0) skewX(-18deg);
+  }
+  18% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(420%) skewX(-18deg);
+  }
+}
+
+@keyframes dns-fiber-confirm {
+  0% {
+    stroke-dashoffset: 306;
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.7;
+  }
+  82% {
+    opacity: 0.55;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dns-stage-ambient {
+    transition: opacity 160ms ease;
+  }
+
+  .dns-station-button {
+    transition:
+      opacity 160ms ease,
+      color 160ms ease,
+      border-color 160ms ease,
+      background-color 160ms ease;
+  }
+
+  .dns-station-button[data-hit="true"],
+  .dns-station-button[data-hit="true"]::after,
+  .dns-rail-confirmation {
+    animation: none !important;
+  }
+
+  .dns-rail-confirmation {
+    opacity: 0 !important;
+  }
+}

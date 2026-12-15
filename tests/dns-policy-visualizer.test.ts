@@ -1,482 +1,155 @@
+import assert from "node:assert/strict";
 import { describe, expect, it } from "vitest";
 import type { DNSPolicy } from "../src/convert/dns-policy";
 import {
-  buildDnsPolicyScene,
+  buildDnsScene,
+  type DnsQuery,
+  type Exit,
+  type SiteOrigin,
+  type GeoIpOutcome,
+} from "../src/client/components/dns-visualizer/dns-scene";
+import { describeRoute, type Tone } from "../src/client/components/dns-visualizer/route-outcome";
+import {
+  describeQuery,
+  describeStation,
+  settledDnsLabel,
+} from "../src/client/components/dns-visualizer/dns-presentation";
+import {
   compactGeometry,
   evaluateCubic,
   horizontalGeometry,
-  type DnsConfigKey,
-  type DnsIpRegion,
-  type DnsResolverKind,
-  type DnsStagePurpose,
-  type FallbackExit,
-  type GeoIpOutcome,
-  type SiteOrigin,
-} from "../src/client/pages/home/dns-policy-visualizer-data";
+  probeTracks,
+} from "../src/client/components/dns-visualizer/stage-geometry";
 
-interface ExpectedStage {
-  step: 1 | 2;
-  purpose: DnsStagePurpose;
-  resolver: DnsResolverKind;
-  configKey: DnsConfigKey;
-  resultRegion: DnsIpRegion;
-  exposedToDomesticDns: boolean;
-  reusedForDirectDial: boolean;
-}
+// 独立列出各类查询的预期结果，保留顺序以及复用和暴露发生的具体阶段。
+type ExpectedQuery = Omit<DnsQuery, "resultIp">;
+const international: ExpectedQuery = {
+  purpose: "rule",
+  resolver: "international",
+  configKey: "nameserver",
+  resultRegion: "cn",
+  exposedToDomesticDns: false,
+  reusedForDirectDial: false,
+};
+const internationalMiss: ExpectedQuery = { ...international, resultRegion: "overseas" };
+const domestic: ExpectedQuery = { ...international, resolver: "domestic", reusedForDirectDial: true };
+const domesticMiss: ExpectedQuery = {
+  ...domestic,
+  resultRegion: "overseas",
+  exposedToDomesticDns: true,
+  reusedForDirectDial: false,
+};
+const direct: ExpectedQuery = { ...domestic, purpose: "direct-dial", reusedForDirectDial: false };
+const requery: ExpectedQuery = { ...direct, configKey: "direct-nameserver" };
+const overseasDial: ExpectedQuery = { ...direct, resultRegion: "overseas", exposedToDomesticDns: true };
+const overseasRequery: ExpectedQuery = { ...overseasDial, configKey: "direct-nameserver" };
 
-interface MatrixCase {
-  label: string;
-  siteOrigin: SiteOrigin;
-  nameserver: DNSPolicy["nameserver"];
-  rules: DNSPolicy["rules"];
-  fallbackExit: FallbackExit;
-  expectedGeoIp: GeoIpOutcome;
-  expectedExit: "proxy" | "direct";
-  expectedExposureStage: 1 | 2 | null;
-  expectedSpeedTone: "optimal" | "caution" | "leak";
-  expectedStages: ExpectedStage[];
-}
-
-const fullMatrixCases: MatrixCase[] = [
-  // 1-2: Domestic + strict + always-resolve (2 stages: international rule -> domestic direct-nameserver dial)
-  {
-    label: "domestic | strict | always-resolve | fallback proxy",
-    siteOrigin: "domestic",
-    nameserver: "strict",
-    rules: "always-resolve",
-    fallbackExit: "proxy",
-    expectedGeoIp: "matched",
-    expectedExit: "direct",
-    expectedExposureStage: null,
-    expectedSpeedTone: "optimal",
-    expectedStages: [
-      {
-        step: 1,
-        purpose: "rule",
-        resolver: "international",
-        configKey: "nameserver",
-        resultRegion: "cn",
-        exposedToDomesticDns: false,
-        reusedForDirectDial: false,
-      },
-      {
-        step: 2,
-        purpose: "direct-dial",
-        resolver: "domestic",
-        configKey: "direct-nameserver",
-        resultRegion: "cn",
-        exposedToDomesticDns: false,
-        reusedForDirectDial: false,
-      },
-    ],
-  },
-  {
-    label: "domestic | strict | always-resolve | fallback direct",
-    siteOrigin: "domestic",
-    nameserver: "strict",
-    rules: "always-resolve",
-    fallbackExit: "direct",
-    expectedGeoIp: "matched",
-    expectedExit: "direct",
-    expectedExposureStage: null,
-    expectedSpeedTone: "optimal",
-    expectedStages: [
-      {
-        step: 1,
-        purpose: "rule",
-        resolver: "international",
-        configKey: "nameserver",
-        resultRegion: "cn",
-        exposedToDomesticDns: false,
-        reusedForDirectDial: false,
-      },
-      {
-        step: 2,
-        purpose: "direct-dial",
-        resolver: "domestic",
-        configKey: "direct-nameserver",
-        resultRegion: "cn",
-        exposedToDomesticDns: false,
-        reusedForDirectDial: false,
-      },
-    ],
-  },
-
-  // 3-4: Domestic + direct + always-resolve (1 stage: domestic rule + cache reuse for direct dial)
-  {
-    label: "domestic | direct | always-resolve | fallback proxy",
-    siteOrigin: "domestic",
-    nameserver: "direct",
-    rules: "always-resolve",
-    fallbackExit: "proxy",
-    expectedGeoIp: "matched",
-    expectedExit: "direct",
-    expectedExposureStage: null,
-    expectedSpeedTone: "optimal",
-    expectedStages: [
-      {
-        step: 1,
-        purpose: "rule",
-        resolver: "domestic",
-        configKey: "nameserver",
-        resultRegion: "cn",
-        exposedToDomesticDns: false,
-        reusedForDirectDial: true,
-      },
-    ],
-  },
-  {
-    label: "domestic | direct | always-resolve | fallback direct",
-    siteOrigin: "domestic",
-    nameserver: "direct",
-    rules: "always-resolve",
-    fallbackExit: "direct",
-    expectedGeoIp: "matched",
-    expectedExit: "direct",
-    expectedExposureStage: null,
-    expectedSpeedTone: "optimal",
-    expectedStages: [
-      {
-        step: 1,
-        purpose: "rule",
-        resolver: "domestic",
-        configKey: "nameserver",
-        resultRegion: "cn",
-        exposedToDomesticDns: false,
-        reusedForDirectDial: true,
-      },
-    ],
-  },
-
-  // 5-6: Domestic + remote + fallback proxy (0 local stages -> proxy detour)
-  {
-    label: "domestic | strict | remote | fallback proxy",
-    siteOrigin: "domestic",
-    nameserver: "strict",
-    rules: "remote",
-    fallbackExit: "proxy",
-    expectedGeoIp: "skipped",
-    expectedExit: "proxy",
-    expectedExposureStage: null,
-    expectedSpeedTone: "caution",
-    expectedStages: [],
-  },
-  {
-    label: "domestic | direct | remote | fallback proxy",
-    siteOrigin: "domestic",
-    nameserver: "direct",
-    rules: "remote",
-    fallbackExit: "proxy",
-    expectedGeoIp: "skipped",
-    expectedExit: "proxy",
-    expectedExposureStage: null,
-    expectedSpeedTone: "caution",
-    expectedStages: [],
-  },
-
-  // 7-8: Domestic + remote + fallback direct (1 stage: direct-dial only via domestic DoH)
-  {
-    label: "domestic | strict | remote | fallback direct",
-    siteOrigin: "domestic",
-    nameserver: "strict",
-    rules: "remote",
-    fallbackExit: "direct",
-    expectedGeoIp: "skipped",
-    expectedExit: "direct",
-    expectedExposureStage: null,
-    expectedSpeedTone: "optimal",
-    expectedStages: [
-      {
-        step: 1,
-        purpose: "direct-dial",
-        resolver: "domestic",
-        configKey: "direct-nameserver",
-        resultRegion: "cn",
-        exposedToDomesticDns: false,
-        reusedForDirectDial: false,
-      },
-    ],
-  },
-  {
-    label: "domestic | direct | remote | fallback direct",
-    siteOrigin: "domestic",
-    nameserver: "direct",
-    rules: "remote",
-    fallbackExit: "direct",
-    expectedGeoIp: "skipped",
-    expectedExit: "direct",
-    expectedExposureStage: null,
-    expectedSpeedTone: "optimal",
-    expectedStages: [
-      {
-        step: 1,
-        purpose: "direct-dial",
-        resolver: "domestic",
-        configKey: "nameserver",
-        resultRegion: "cn",
-        exposedToDomesticDns: false,
-        reusedForDirectDial: false,
-      },
-    ],
-  },
-
-  // 9: Overseas + strict + always-resolve + fallback proxy (1 stage: international rule -> proxy, no exposure)
-  {
-    label: "overseas | strict | always-resolve | fallback proxy",
-    siteOrigin: "overseas",
-    nameserver: "strict",
-    rules: "always-resolve",
-    fallbackExit: "proxy",
-    expectedGeoIp: "missed",
-    expectedExit: "proxy",
-    expectedExposureStage: null,
-    expectedSpeedTone: "caution",
-    expectedStages: [
-      {
-        step: 1,
-        purpose: "rule",
-        resolver: "international",
-        configKey: "nameserver",
-        resultRegion: "overseas",
-        exposedToDomesticDns: false,
-        reusedForDirectDial: false,
-      },
-    ],
-  },
-
-  // 10: Overseas + strict + always-resolve + fallback direct (2 stages: international rule unexposed -> domestic direct-dial EXPOSED!)
-  {
-    label: "overseas | strict | always-resolve | fallback direct",
-    siteOrigin: "overseas",
-    nameserver: "strict",
-    rules: "always-resolve",
-    fallbackExit: "direct",
-    expectedGeoIp: "missed",
-    expectedExit: "direct",
-    expectedExposureStage: 2,
-    expectedSpeedTone: "leak",
-    expectedStages: [
-      {
-        step: 1,
-        purpose: "rule",
-        resolver: "international",
-        configKey: "nameserver",
-        resultRegion: "overseas",
-        exposedToDomesticDns: false,
-        reusedForDirectDial: false,
-      },
-      {
-        step: 2,
-        purpose: "direct-dial",
-        resolver: "domestic",
-        configKey: "direct-nameserver",
-        resultRegion: "overseas",
-        exposedToDomesticDns: true,
-        reusedForDirectDial: false,
-      },
-    ],
-  },
-
-  // 11-12: Overseas + direct + always-resolve (1 stage: domestic rule EXPOSED; direct fallback reuses cache)
-  {
-    label: "overseas | direct | always-resolve | fallback proxy",
-    siteOrigin: "overseas",
-    nameserver: "direct",
-    rules: "always-resolve",
-    fallbackExit: "proxy",
-    expectedGeoIp: "missed",
-    expectedExit: "proxy",
-    expectedExposureStage: 1,
-    expectedSpeedTone: "leak",
-    expectedStages: [
-      {
-        step: 1,
-        purpose: "rule",
-        resolver: "domestic",
-        configKey: "nameserver",
-        resultRegion: "overseas",
-        exposedToDomesticDns: true,
-        reusedForDirectDial: false,
-      },
-    ],
-  },
-  {
-    label: "overseas | direct | always-resolve | fallback direct",
-    siteOrigin: "overseas",
-    nameserver: "direct",
-    rules: "always-resolve",
-    fallbackExit: "direct",
-    expectedGeoIp: "missed",
-    expectedExit: "direct",
-    expectedExposureStage: 1,
-    expectedSpeedTone: "leak",
-    expectedStages: [
-      {
-        step: 1,
-        purpose: "rule",
-        resolver: "domestic",
-        configKey: "nameserver",
-        resultRegion: "overseas",
-        exposedToDomesticDns: true,
-        reusedForDirectDial: true,
-      },
-    ],
-  },
-
-  // 13-14: Overseas + remote + fallback proxy (0 local stages -> optimal proxy)
-  {
-    label: "overseas | strict | remote | fallback proxy",
-    siteOrigin: "overseas",
-    nameserver: "strict",
-    rules: "remote",
-    fallbackExit: "proxy",
-    expectedGeoIp: "skipped",
-    expectedExit: "proxy",
-    expectedExposureStage: null,
-    expectedSpeedTone: "optimal",
-    expectedStages: [],
-  },
-  {
-    label: "overseas | direct | remote | fallback proxy",
-    siteOrigin: "overseas",
-    nameserver: "direct",
-    rules: "remote",
-    fallbackExit: "proxy",
-    expectedGeoIp: "skipped",
-    expectedExit: "proxy",
-    expectedExposureStage: null,
-    expectedSpeedTone: "optimal",
-    expectedStages: [],
-  },
-
-  // 15-16: Overseas + remote + fallback direct (1 stage: direct-dial EXPOSED via domestic DoH)
-  {
-    label: "overseas | strict | remote | fallback direct",
-    siteOrigin: "overseas",
-    nameserver: "strict",
-    rules: "remote",
-    fallbackExit: "direct",
-    expectedGeoIp: "skipped",
-    expectedExit: "direct",
-    expectedExposureStage: 1,
-    expectedSpeedTone: "leak",
-    expectedStages: [
-      {
-        step: 1,
-        purpose: "direct-dial",
-        resolver: "domestic",
-        configKey: "direct-nameserver",
-        resultRegion: "overseas",
-        exposedToDomesticDns: true,
-        reusedForDirectDial: false,
-      },
-    ],
-  },
-  {
-    label: "overseas | direct | remote | fallback direct",
-    siteOrigin: "overseas",
-    nameserver: "direct",
-    rules: "remote",
-    fallbackExit: "direct",
-    expectedGeoIp: "skipped",
-    expectedExit: "direct",
-    expectedExposureStage: 1,
-    expectedSpeedTone: "leak",
-    expectedStages: [
-      {
-        step: 1,
-        purpose: "direct-dial",
-        resolver: "domestic",
-        configKey: "nameserver",
-        resultRegion: "overseas",
-        exposedToDomesticDns: true,
-        reusedForDirectDial: false,
-      },
-    ],
-  },
+type Scenario = [
+  origin: SiteOrigin,
+  nameserver: DNSPolicy["nameserver"],
+  rules: DNSPolicy["rules"],
+  fallback: Exit,
+  geoIp: GeoIpOutcome,
+  destination: Exit,
+  tone: Tone,
+  queries: ExpectedQuery[],
 ];
 
-describe("buildDnsPolicyScene — full 16-combination matrix", () => {
-  it("covers all 16 distinct policy combinations", () => {
-    const keys = new Set(
-      fullMatrixCases.map((entry) => {
-        return `${entry.siteOrigin}|${entry.nameserver}|${entry.rules}|${entry.fallbackExit}`;
-      }),
-    );
+const scenarios: Scenario[] = [
+  ["domestic", "strict", "always-resolve", "proxy", "matched", "direct", "direct", [international, requery]],
+  ["domestic", "strict", "always-resolve", "direct", "matched", "direct", "direct", [international, requery]],
+  ["domestic", "direct", "always-resolve", "proxy", "matched", "direct", "direct", [domestic]],
+  ["domestic", "direct", "always-resolve", "direct", "matched", "direct", "direct", [domestic]],
 
-    expect(fullMatrixCases).toHaveLength(16);
-    expect(keys.size).toBe(16);
+  ["domestic", "strict", "remote", "proxy", "skipped", "proxy", "caution", []],
+  ["domestic", "direct", "remote", "proxy", "skipped", "proxy", "caution", []],
+  ["domestic", "strict", "remote", "direct", "skipped", "direct", "direct", [requery]],
+  ["domestic", "direct", "remote", "direct", "skipped", "direct", "direct", [direct]],
+
+  ["overseas", "strict", "always-resolve", "proxy", "missed", "proxy", "caution", [internationalMiss]],
+  ["overseas", "strict", "always-resolve", "direct", "missed", "direct", "leak", [internationalMiss, overseasRequery]],
+  ["overseas", "direct", "always-resolve", "proxy", "missed", "proxy", "leak", [domesticMiss]],
+  [
+    "overseas",
+    "direct",
+    "always-resolve",
+    "direct",
+    "missed",
+    "direct",
+    "leak",
+    [{ ...domesticMiss, reusedForDirectDial: true }],
+  ],
+
+  ["overseas", "strict", "remote", "proxy", "skipped", "proxy", "proxy", []],
+  ["overseas", "direct", "remote", "proxy", "skipped", "proxy", "proxy", []],
+  ["overseas", "strict", "remote", "direct", "skipped", "direct", "leak", [overseasRequery]],
+  ["overseas", "direct", "remote", "direct", "skipped", "direct", "leak", [overseasDial]],
+];
+
+describe("DNS 场景", () => {
+  it("覆盖所有策略、站点和兜底出口组合", () => {
+    const inputs = scenarios.map((row) => row.slice(0, 4).join("|"));
+    expect(new Set(inputs).size).toBe(16);
+    expect(inputs).toHaveLength(16);
   });
 
-  it.each(fullMatrixCases)("$label", (entry) => {
-    const scene = buildDnsPolicyScene(
-      { nameserver: entry.nameserver, rules: entry.rules },
-      entry.fallbackExit,
-      entry.siteOrigin,
-    );
+  it.each(scenarios)("%s | %s | %s | %s", (origin, nameserver, rules, fallback, geoIp, destination, tone, queries) => {
+    const scene = buildDnsScene({ nameserver, rules }, fallback, origin);
+    const outcome = describeRoute(scene);
+    expect(scene.geoIpOutcome).toBe(geoIp);
+    expect(scene.destination).toBe(destination);
+    expect(scene.queries).toMatchObject(queries);
+    expect(outcome.tone).toBe(tone);
+    const skipped = destination === "direct" ? "proxy" : "direct";
+    expect(describeStation(skipped, scene, outcome).badge).toBe("未走此路");
+    expect(describeStation(destination, scene, outcome).badge).not.toBe("未走此路");
+    for (const id of ["site", "dns", "gate", "proxy", "direct"] as const) {
+      const rows = describeStation(id, scene, outcome).rows;
+      expect(new Set(rows.map((row) => row.label)).size).toBe(rows.length);
+    }
+  });
 
-    expect(scene.geoIpOutcome).toBe(entry.expectedGeoIp);
-    expect(scene.packetDestination).toBe(entry.expectedExit);
-    expect(scene.exposureStage).toBe(entry.expectedExposureStage);
-    expect(scene.exposedToDomesticDns).toBe(entry.expectedExposureStage !== null);
-    expect(scene.usesLocalDns).toBe(entry.expectedStages.length > 0);
-    expect(scene.hasTwoStageDns).toBe(entry.expectedStages.length === 2);
-    expect(scene.speedImpact.tone).toBe(entry.expectedSpeedTone);
+  it("海外站兜底直连在第二轮才出现暴露提示", () => {
+    const scene = buildDnsScene({ nameserver: "strict", rules: "always-resolve" }, "direct", "overseas");
+    const outcome = describeRoute(scene);
+    assert(scene.queries.length === 2);
+    expect(describeQuery(scene.queries[0], true).tone).not.toBe("leak");
+    expect(describeQuery(scene.queries[1], true).tone).toBe("leak");
+    expect(settledDnsLabel(scene).tone).toBe("leak");
+    expect(describeStation("dns", scene, outcome).badge).toContain("第 2 轮");
+    expect(outcome.result).toContain("第 2 轮暴露");
+  });
 
-    expect(
-      scene.dnsStages.map((stage) => {
-        return {
-          step: stage.step,
-          purpose: stage.purpose,
-          resolver: stage.resolver,
-          configKey: stage.configKey,
-          resultRegion: stage.resultRegion,
-          exposedToDomesticDns: stage.exposedToDomesticDns,
-          reusedForDirectDial: stage.reusedForDirectDial,
-        };
-      }),
-    ).toEqual(entry.expectedStages);
+  it("直连详情显示重查后的建连 IP，不混用国际 DNS 的选路结果", () => {
+    const scene = buildDnsScene({ nameserver: "strict", rules: "always-resolve" }, "proxy", "domestic");
+    const outcome = describeRoute(scene);
+    assert(scene.queries.length === 2);
+    const [rule, dial] = scene.queries;
+    expect(rule.resultIp).not.toBe(dial.resultIp);
+    expect(outcome.durationFactor).toBe(1);
+    const dns = describeStation("dns", scene, outcome);
+    expect(dns.rows[0].value).toContain("nameserver");
+    expect(dns.rows[2].value).toContain("direct-nameserver");
+    const address = describeStation("direct", scene, outcome).rows[1].value;
+    expect(address).toContain("direct-nameserver");
+    expect(address).toContain(dial.resultIp);
+    expect(address).not.toContain(rule.resultIp);
+  });
+
+  it("跳过目标域名本地解析时区分两种默认 DNS", () => {
+    for (const nameserver of ["strict", "direct"] as const) {
+      const scene = buildDnsScene({ nameserver, rules: "remote" }, "proxy", "overseas");
+      const outcome = describeRoute(scene);
+      const dns = describeStation("dns", scene, outcome);
+      expect(dns.summary).toContain("目标网站域名");
+      expect(dns.note?.includes("nameserver-policy")).toBe(nameserver === "strict");
+      expect(describeStation("proxy", scene, outcome).rows[1].value).toContain("未为目标域名发起本地查询");
+    }
   });
 });
 
-describe("buildDnsPolicyScene — two-stage & exposure semantics", () => {
-  it("keeps stage 1 unexposed and flags exposure only in stage 2 for overseas + strict + always-resolve + direct fallback", () => {
-    const scene = buildDnsPolicyScene({ nameserver: "strict", rules: "always-resolve" }, "direct", "overseas");
-
-    expect(scene.dnsStages).toHaveLength(2);
-    expect(scene.dnsStages[0]?.exposedToDomesticDns).toBe(false);
-    expect(scene.dnsStages[0]?.tone).not.toBe("leak");
-    expect(scene.dnsStages[1]?.exposedToDomesticDns).toBe(true);
-    expect(scene.dnsStages[1]?.tone).toBe("leak");
-    expect(scene.dnsStages[1]?.configKey).toBe("direct-nameserver");
-    expect(scene.stations.dns.badge).toContain("第 2 轮");
-    expect(scene.resultSentence).toContain("第 2 轮暴露");
-  });
-
-  it("bases speed hint on final domestic direct-nameserver dial for domestic + strict + always-resolve", () => {
-    const scene = buildDnsPolicyScene({ nameserver: "strict", rules: "always-resolve" }, "proxy", "domestic");
-
-    expect(scene.dnsStages).toHaveLength(2);
-    expect(scene.dnsStages[0]?.resultIp).not.toBe(scene.dnsStages[1]?.resultIp);
-    expect(scene.speedImpact.tone).toBe("optimal");
-    expect(scene.speedImpact.bars).toBe(3);
-    expect(scene.speedImpact.branchDurationMultiplier).toBe(1);
-    expect(scene.stations.dns.rows[0]?.value).toContain("nameserver");
-    expect(scene.stations.dns.rows[2]?.value).toContain("direct-nameserver");
-    expect(scene.stations.direct.rows[1]?.value).toContain("direct-nameserver");
-  });
-
-  it("qualifies zero local DNS wording on proxy path as targeting the site domain", () => {
-    const scene = buildDnsPolicyScene({ nameserver: "strict", rules: "remote" }, "proxy", "overseas");
-
-    expect(scene.dnsStages).toHaveLength(0);
-    expect(scene.stations.dns.summary).toContain("目标网站域名");
-    expect(scene.stations.proxy.rows[1]?.value).toContain("未为目标域名发起本地查询");
-  });
-});
-
-describe("branch geometry continuity", () => {
-  it("starts both branch rails directly from the central gate hub", () => {
+describe("分流路径", () => {
+  it("两条出口路径都从分流节点开始", () => {
     for (const geometry of [horizontalGeometry, compactGeometry]) {
       expect(evaluateCubic(geometry.entryPath, 1)).toEqual(geometry.gate);
       expect(evaluateCubic(geometry.proxyPath, 0)).toEqual(geometry.gate);
@@ -485,4 +158,15 @@ describe("branch geometry continuity", () => {
       expect(evaluateCubic(geometry.directPath, 1)).toEqual(geometry.directPath.p3);
     }
   });
+});
+
+it("查询和返回轨道关于中心线对称，方向相反", () => {
+  for (const geometry of [horizontalGeometry, compactGeometry]) {
+    const { query, answer } = probeTracks(geometry);
+    for (const axis of ["x", "y"] as const) {
+      expect(query.from[axis] + answer.to[axis]).toBe(2 * geometry.probeStart[axis]);
+      expect(query.to[axis] + answer.from[axis]).toBe(2 * geometry.probeEnd[axis]);
+    }
+    expect(query.from).not.toEqual(answer.to);
+  }
 });
