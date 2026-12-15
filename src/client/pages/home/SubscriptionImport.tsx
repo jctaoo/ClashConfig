@@ -10,6 +10,7 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/client/components/ui/drawer";
+import { DownloadMenu } from "./DownloadMenu";
 import { SubscriptionImportPanel } from "./SubscriptionImportPanel";
 import { SubscriptionInputPanel } from "./SubscriptionInputPanel";
 
@@ -43,9 +44,12 @@ export function SubscriptionImport({ inputRef }: { inputRef?: Ref<HTMLInputEleme
         aria-labelledby="subscription-import-title"
         className="sticky top-21 col-start-2 row-span-2 row-start-2 hidden min-w-0 lg:block"
       >
-        <h2 id="subscription-import-title" className="mb-2 text-sm leading-5 font-bold text-muted-foreground">
-          导入订阅
-        </h2>
+        <div className="-mt-1.5 mb-0.5 flex items-center justify-between">
+          <h2 id="subscription-import-title" className="text-sm leading-5 font-bold text-muted-foreground">
+            导入订阅
+          </h2>
+          {showSidebar && <DownloadMenu />}
+        </div>
         {showSidebar && <SubscriptionImportPanel layout="sidebar" />}
       </section>
     </>
@@ -63,7 +67,8 @@ function SubscriptionImportDrawer() {
       </DrawerTrigger>
       <DrawerContent className="bg-card text-card-foreground data-[vaul-drawer-direction=bottom]:max-h-[calc(100dvh-1rem)] data-[vaul-drawer-direction=bottom]:rounded-t-2xl">
         <DrawerHeader className="shrink-0 flex-row items-center justify-between px-5 pt-1 pb-2">
-          <DrawerTitle className="text-lg">导入订阅</DrawerTitle>
+          <DrawerTitle className="mr-auto text-lg">导入订阅</DrawerTitle>
+          <DownloadMenu />
           <DrawerDescription className="sr-only">复制订阅链接、扫码导入或预览客户端配置。</DrawerDescription>
           <DrawerClose asChild>
             <Button type="button" variant="ghost" size="icon" className="size-11" aria-label="关闭导入订阅">
