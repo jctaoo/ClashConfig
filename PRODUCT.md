@@ -28,7 +28,7 @@ ClashConfig 优先服务已有原始订阅、需要精细控制 DNS、流量分�
 
 - 网页支持选择 DNS 和未命中规则时的解析策略，并按地区、计费倍率和节点名称筛选。高级设置还包括配置优化、QUIC 和日志级别。
 - Mihomo 和 Stash 使用各自的配置分支。当前生成器对 Stash 的 `strict` DNS 选项按 `direct` 输出。Mihomo 裸核请求需要由用户提供可识别的 User-Agent。
-- 普通转换链接的 `sub` 参数包含 Base64 编码的原始订阅地址，每个 `landing` 参数包含一条落地代理配置及其凭据。Token 模式通过 CLI 管理落地配置，持有 Token 链接的人可以获取包含凭据的生成配置。
+- 普通转换链接的 `sub` 参数包含原始订阅地址，每个 `landing` 参数包含一条落地代理配置及其凭据。Token 模式通过 CLI 管理落地配置，持有 Token 链接的人可以获取包含凭据的生成配置。
 
 ## Brand Commitments
 

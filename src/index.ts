@@ -68,13 +68,11 @@ app.get(
       return c.text("Not supported, must request inside clash app");
     }
 
-    const subUrl = atob(params.sub);
-
     try {
       const { city, country } = c.req.raw.cf ?? {};
       const landingProxies = params.convert ? parseLandingParams(c.req.queries("landing") ?? []) : [];
       console.log(`Retrieving subscription content from ${city}, ${country}`, { userAgent });
-      const [yamlContent, subHeaders] = await getSubContent(subUrl, userAgent!);
+      const [yamlContent, subHeaders] = await getSubContent(params.sub, userAgent!);
 
       let contentFinal = yamlContent;
 

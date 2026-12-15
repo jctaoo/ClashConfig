@@ -39,7 +39,7 @@ async function generate(ua: string, dns: AnyJson = subscription.dns, query = "")
   vi.mocked(fetch).mockResolvedValueOnce(new Response(dumpYAML({ ...subscription, dns })));
   const url = new URL("/sub", "https://worker.example");
   url.search = query;
-  url.searchParams.set("sub", btoa("https://airport.example/sub"));
+  url.searchParams.set("sub", "https://airport.example/sub");
   const response = await worker.fetch(new Request(url, { headers: { "X-Preview-UA": ua } }));
   assert.equal(response.status, 200);
   return parseYAML(await response.text()) as AnyJson;

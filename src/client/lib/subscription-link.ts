@@ -39,20 +39,9 @@ export function parseSubscriptionAddress(input: string) {
   }
 }
 
-function encodeSubscription(input: string) {
-  try {
-    return btoa(input);
-  } catch {
-    // btoa 只接受单字节字符，因此先把超出该范围的输入转换为 UTF-8 字节。
-    const bytes = new TextEncoder().encode(input);
-    const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
-    return btoa(binary);
-  }
-}
-
 /**
  * 把表单值转换为订阅转换接口 `/sub` 的相对路径。
- * 原始订阅地址以 Base64 写入 `sub`。关闭优化时省略优化参数。
+ * 由 URLSearchParams 编码原始订阅地址。关闭优化时省略优化参数。
  *
  * @returns 带查询参数的相对路径。订阅地址或启用的落地配置无效时，返回空字符串。
  */
@@ -64,7 +53,7 @@ export function buildSubscriptionPath(values: ConfigFormValues) {
   }
 
   const params = new URLSearchParams({
-    sub: encodeSubscription(subscription.address),
+    sub: subscription.address,
     convert: String(convert),
   });
 

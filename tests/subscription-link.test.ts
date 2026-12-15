@@ -61,7 +61,7 @@ test.each([
   const path = buildSubscriptionPath({ ...formValues, subUrl });
   const url = new URL(path, "https://example.invalid");
 
-  assert.equal(url.searchParams.get("sub"), btoa(subUrl));
+  assert.equal(url.searchParams.get("sub"), subUrl);
 });
 
 test("encodes the trimmed subscription and omits blank optional parameters", () => {
@@ -70,7 +70,7 @@ test("encodes the trimmed subscription and omits blank optional parameters", () 
 
   assert.equal(url.pathname, "/sub");
   assert.deepEqual(Object.fromEntries(url.searchParams), {
-    sub: btoa(formValues.subUrl),
+    sub: formValues.subUrl,
     convert: "true",
     nameserver: "direct",
     rules: "remote",
@@ -84,7 +84,7 @@ test("omits disabled optimization parameters, including a rate that would fail q
   const url = new URL(path, "https://example.invalid");
 
   assert.deepEqual(Object.fromEntries(url.searchParams), {
-    sub: btoa(formValues.subUrl),
+    sub: formValues.subUrl,
     convert: "false",
   });
 });
@@ -100,7 +100,7 @@ test("preserves Unicode subscription encoding and serializes optional filters", 
   });
   const params = new URL(path, "https://example.invalid").searchParams;
 
-  assert.equal(params.get("sub"), Buffer.from(subscription, "utf8").toString("base64"));
+  assert.equal(params.get("sub"), subscription);
   assert.equal(params.get("regions"), "HK,JP");
   assert.equal(params.get("rate"), "2");
   assert.equal(params.get("filter"), "(?i)\\b(test|trial)\\b");

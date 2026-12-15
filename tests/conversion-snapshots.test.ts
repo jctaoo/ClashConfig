@@ -13,7 +13,7 @@ vi.mock("../src/geo/geoHelper", () => ({
 }));
 
 const airport = readFileSync(new URL("./fixtures/airport.yaml", import.meta.url), "utf8");
-const upstream = "https://airport.example/sub";
+const upstream = "https://airport.example/sub?token=a+b%2Fc&format=clash";
 const token = "sk-" + "x".repeat(32);
 const cached = JSON.stringify({ content: parseYAML(airport), headers: { rawHeaders: {} } });
 const landing: LandingProxy = {
@@ -53,7 +53,7 @@ test.each([
   { name: "mihomo-with-landing", ua: mihomoModern, landingProxies: [landing] },
   { name: "stash-with-landing", ua: stashLegacy, landingProxies: [landing] },
 ])("$name produces the same YAML with and without a Token", async ({ name, ua, landingProxies = [] }) => {
-  const params = new URLSearchParams({ sub: btoa(upstream) });
+  const params = new URLSearchParams({ sub: upstream });
   for (const proxy of landingProxies) {
     params.append("landing", JSON.stringify(proxy));
   }
@@ -73,12 +73,12 @@ test.each([
     );
   });
   expect(await requestYaml(`/${token}`, ua)).toBe(yaml);
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(upstream, expect.anything());
 });
 
 test("Clash Verge applies node filters, direct DNS and custom routing", async () => {
   const params = new URLSearchParams({
-    sub: btoa(upstream),
+    sub: upstream,
     regions: "HK,JP,SG",
     rate: "1",
     filter: "demo 01$",

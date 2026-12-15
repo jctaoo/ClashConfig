@@ -18,10 +18,10 @@
 
 ## ⚡ 快速开始
 
-打开 [https://clash.jctaoo.com](https://clash.jctaoo.com) 来使用, 或者将原始订阅链接转换为 base64 编码后，直接使用下面的链接作为订阅 URL
+打开 [配置页面](https://clash.jctaoo.com) 生成链接，或将原始订阅地址作为 `sub` 参数传入。手动拼接时，请用 `encodeURIComponent` 对整个原始地址编码一次。
 
 ```txt
-https://clash.jctaoo.com/sub?sub=<base64-encoded-url>
+https://clash.jctaoo.com/sub?sub=https%3A%2F%2Fexample.com%2Fsub%3Ftoken%3Dabc
 ```
 
 > 更进一步，可以使用基于 token 管理的配置获取 API，支持筛选节点等功能，参考下方 API 指南
@@ -63,7 +63,7 @@ Use tags: with_gvisor
 
 **参数**:
 
-- `sub` (必需): Base64 编码的订阅 URL
+- `sub` (必需): 原始订阅 URL，由查询参数工具编码
 - `landing`（可选，可重复）每个参数传入一个 [SOCKS5 落地代理](#落地代理) JSON 对象，仅在开启配置优化时生效。
 - `convert` (可选): 是否进行配置优化，默认 `true`，设置为 `false` 则原样返回上游订阅并转换为客户端需要的格式
 - `regions` (可选): 基于地区节点过滤，使用逗号分隔，如：`HK,US,JP`
@@ -79,8 +79,8 @@ Use tags: with_gvisor
 **使用示例**:
 
 ```txt
-https://clash.jctaoo.com/sub?sub=<base64-encoded-url>
-https://clash.jctaoo.com/sub?sub=<base64-encoded-url>&convert=false
+https://clash.jctaoo.com/sub?sub=https%3A%2F%2Fexample.com%2Fsub%3Ftoken%3Dabc
+https://clash.jctaoo.com/sub?sub=https%3A%2F%2Fexample.com%2Fsub%3Ftoken%3Dabc&convert=false
 ```
 
 ### 2. `/:token` - Token 订阅
@@ -264,10 +264,10 @@ Mihomo 和 Stash 在两种订阅模式下共用 `landingProxies` 数组。Stash 
 
 这只是需要新增的字段，编辑时保留原有的 `token`、`url`、`filter` 等字段。保存后继续使用原来的 Token 订阅链接。
 
-手动构造无 Token 链接时，按顺序追加上方数组中的每个对象。由 `URLSearchParams` 统一编码参数值，保留原始订阅地址的 Base64 格式。
+手动构造无 Token 链接时，按顺序追加上方数组中的每个对象。将原始订阅地址直接传给 `URLSearchParams`，由它统一编码参数值。
 
 ```ts
-const params = new URLSearchParams({ sub: base64SubscriptionUrl });
+const params = new URLSearchParams({ sub: subscriptionUrl });
 for (const landing of landingProxies) {
   params.append("landing", JSON.stringify(landing));
 }
@@ -325,7 +325,7 @@ pnpm run cli delete sk-your-token
 
 | 参数 | 字段 | 说明 | 默认值 | 是否必填 |
 | --- | --- | --- | --- | --- |
-| 订阅链接 | `sub` | base64 编码的订阅 URL | 无 | ✅ |
+| 订阅链接 | `sub` | 原始订阅 URL | 无 | ✅ |
 | 是否进行配置优化 | `convert` | false 原样返回上游订阅并转换为客户端需要的格式 | true | ❌ |
 | 基于地区节点过滤 | `regions` | 用逗号分隔，如：HK,US,JP | 无 | ❌ |
 | 基于计费倍率过滤 | `rate` | 只保留计费倍率小于等于该值的节点 | 无 | ❌ |
