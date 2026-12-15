@@ -8,6 +8,19 @@ import { REGIONS } from "@/convert/regions";
 import { LandingProxiesSchema, type LandingProxy } from "@/landingProxies";
 import { ConfigSwitch } from "./ConfigSwitch";
 
+const flags = import.meta.glob<string>("./flags/*.svg", { eager: true, import: "default" });
+
+function RegionFlag({ regionId }: { regionId: string }) {
+  const flagId = regionId === "tw" ? "cn" : regionId;
+  const src = flags[`./flags/${flagId}.svg`];
+
+  if (!src) {
+    return null;
+  }
+
+  return <img src={src} alt="" width={20} height={15} className="shrink-0 rounded-[2px] ring-1 ring-border" />;
+}
+
 export function LandingSettingsPanel({ disabled }: { disabled: boolean }) {
   const landings = useConfigStore((state) => state.formValues.landingProxies);
   const updateFormValues = useConfigStore((state) => state.updateFormValues);
@@ -110,7 +123,8 @@ function LandingEditor({ entry, index, disabled, onChange, onRemove }: LandingEd
           <SelectContent>
             {REGIONS.map((region) => (
               <SelectItem key={region.id} value={region.id}>
-                {region.emoji} {region.name}
+                <RegionFlag regionId={region.id} />
+                {region.name}
               </SelectItem>
             ))}
           </SelectContent>
