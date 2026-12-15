@@ -13,23 +13,41 @@ import {
 } from "@/client/components/ui/dropdown-menu";
 import { cn } from "@/client/lib/utils";
 
-const flClash = { name: "FlClash", href: "https://github.com/concord-net/FlClash/releases/latest" };
+const flClash = {
+  name: "FlClash",
+  description: "Flutter 跨平台客户端",
+  href: "https://github.com/concord-net/FlClash/releases/latest",
+};
 
 const downloads = [
-  { platform: "iOS", icon: IconBrandApple, apps: [{ name: "Stash", href: "https://apps.apple.com/app/id1596063349" }] },
+  {
+    platform: "iOS",
+    icon: IconBrandApple,
+    apps: [{ name: "Stash", description: "支持 Clash Premium 配置", href: "https://apps.apple.com/app/id1596063349" }],
+  },
   {
     platform: "Android",
     icon: IconBrandAndroid,
     apps: [
       flClash,
-      { name: "Clash Meta for Android", href: "https://github.com/MetaCubeX/ClashMetaForAndroid/releases/latest" },
+      {
+        name: "Clash Meta for Android",
+        description: "Kotlin 原生 Android 客户端",
+        href: "https://github.com/MetaCubeX/ClashMetaForAndroid/releases/latest",
+      },
     ],
   },
   { platform: "Windows、macOS、Linux", icon: Monitor, apps: [flClash] },
   {
     platform: "裸核（命令行）",
     icon: SquareTerminal,
-    apps: [{ name: "Mihomo", href: "https://github.com/MetaCubeX/mihomo/releases/latest" }],
+    apps: [
+      {
+        name: "Mihomo",
+        description: "用 Go 编写的代理内核",
+        href: "https://github.com/MetaCubeX/mihomo/releases/latest",
+      },
+    ],
   },
 ];
 
@@ -38,12 +56,15 @@ const menuItem = "cursor-pointer rounded-lg px-3 py-2.5 motion-safe:transition-c
 const platformItem = cn(menuItem, "gap-3");
 
 function PlatformDownload({ platform, icon: Icon, apps }: (typeof downloads)[number]) {
+  const subtitle =
+    apps.length === 1 ? `${apps[0].name} · ${apps[0].description}` : apps.map((app) => app.name).join("、");
+
   const label = (
     <>
       <Icon className="size-5 text-foreground" aria-hidden="true" />
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span className="font-medium">{platform}</span>
-        <span className="text-xs text-muted-foreground">{apps.map((app) => app.name).join("、")}</span>
+        <span className="text-xs text-muted-foreground">{subtitle}</span>
       </span>
     </>
   );
@@ -73,10 +94,13 @@ function PlatformDownload({ platform, icon: Icon, apps }: (typeof downloads)[num
             "max-sm:translate-y-(--radix-dropdown-menu-trigger-height)",
           )}
         >
-          {apps.map(({ name, href }) => (
+          {apps.map(({ name, description, href }) => (
             <DropdownMenuItem key={href} asChild className={cn(menuItem, "min-h-11 justify-between")}>
               <a href={href} target="_blank" rel="noopener noreferrer">
-                {name}
+                <span className="grid gap-0.5">
+                  <span className="font-medium">{name}</span>
+                  <span className="text-xs text-muted-foreground">{description}</span>
+                </span>
                 <ArrowUpRight aria-hidden="true" />
               </a>
             </DropdownMenuItem>
