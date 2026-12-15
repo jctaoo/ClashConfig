@@ -1,14 +1,15 @@
 import { LandingProxyConfigError, type LandingProxy } from "../landingProxies";
-import { REGIONS, regionGroupName } from "./regions";
+import { REGIONS, regionGroupName, regionIcon } from "./regions";
 import type { AnyJson } from "./type";
 
 const BUILTIN_PROXIES = new Set(["DIRECT", "REJECT", "REJECT-DROP", "PASS", "COMPATIBLE", "GLOBAL"]);
 
-/** 生成通过机场地区组连接的落地节点及其独立选择组。 */
+/** 按落地地区归组，前置机场组由每个节点的 viaRegion 决定。 */
 export function buildLandingProxies(landings: LandingProxy[], airportGroups: AnyJson[]) {
   const availableGroups = new Set(airportGroups.map((group) => group.name));
   const proxies: AnyJson[] = [];
   const groups: AnyJson[] = [];
+  const groupsByRegion = new Map<string, { proxies: string[] }>();
 
   for (const landing of landings) {
     const region = REGIONS.find((region) => region.id === landing.viaRegion);
@@ -23,14 +24,37 @@ export function buildLandingProxies(landings: LandingProxy[], airportGroups: Any
       );
     }
 
-    const nodeName = `${landing.name}节点`;
     proxies.push({
       ...landing.proxy,
-      name: nodeName,
+      name: landing.name,
       udp: landing.proxy.udp ?? false,
       "dialer-proxy": dialer,
     });
-    groups.push({ name: landing.name, type: "select", proxies: [nodeName] });
+
+    if (!landing.region) {
+      groups.push({ name: `${landing.name}组`, type: "select", proxies: [landing.name] });
+      continue;
+    }
+
+    const existingGroup = groupsByRegion.get(landing.region);
+    if (existingGroup) {
+      existingGroup.proxies.push(landing.name);
+      continue;
+    }
+
+    const destination = REGIONS.find((item) => item.id === landing.region);
+    if (!destination) {
+      throw new LandingProxyConfigError(`Unknown landing region: ${landing.region}`);
+    }
+
+    const group = {
+      name: regionGroupName(destination, "落地"),
+      type: "select",
+      proxies: [landing.name],
+      icon: regionIcon(destination.id),
+    };
+    groupsByRegion.set(destination.id, group);
+    groups.push(group);
   }
 
   return { proxies, groups };

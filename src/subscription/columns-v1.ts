@@ -4,7 +4,7 @@ import { logLevels, SubscriptionParamsSchema, type SubscriptionParams } from "./
 const options = { noConvert: 1, direct: 2, alwaysResolve: 4, allowQuic: 8 };
 const levelShift = 4;
 const presence = { username: 1, password: 2, udp: 4, udpEnabled: 8 };
-const column = { name: 0, viaRegion: 1, server: 2, port: 3, username: 4, password: 5, flags: 6 };
+const column = { name: 0, viaRegion: 1, server: 2, port: 3, username: 4, password: 5, flags: 6, region: 7 };
 const columnCount = Object.keys(column).length;
 const separator = "\0";
 
@@ -78,7 +78,7 @@ export function serializeV1(params: SubscriptionParams) {
   ];
   const start = fields.length;
   const count = params.landing.length;
-  for (const [index, { name, viaRegion, proxy }] of params.landing.entries()) {
+  for (const [index, { name, viaRegion, region, proxy }] of params.landing.entries()) {
     const base = start + index;
     fields[base + column.name * count] = name;
     fields[base + column.viaRegion * count] = viaRegion;
@@ -87,6 +87,7 @@ export function serializeV1(params: SubscriptionParams) {
     fields[base + column.username * count] = proxy.username ?? "";
     fields[base + column.password * count] = proxy.password ?? "";
     fields[base + column.flags * count] = String(proxyFlags(proxy));
+    fields[base + column.region * count] = region ?? "";
   }
   return fields.map(escapeField).join(separator);
 }
@@ -127,12 +128,21 @@ function readLandings(fields: string[]): LandingProxy[] {
     if (flags & presence.udp) {
       proxy.udp = Boolean(flags & presence.udpEnabled);
     }
-    landings.push({ name: fields[i + column.name * count], viaRegion: fields[i + column.viaRegion * count], proxy });
+    const landing: LandingProxy = {
+      name: fields[i + column.name * count],
+      viaRegion: fields[i + column.viaRegion * count],
+      proxy,
+    };
+    const region = fields[i + column.region * count];
+    if (region) {
+      landing.region = region;
+    }
+    landings.push(landing);
   }
   return landings;
 }
 
-/** 还原 v1 的五个固定字段和七列落地代理，并校验配置。 */
+/** 还原 v1 的五个固定字段和八列落地代理，并校验配置。 */
 export function parseV1(text: string): SubscriptionParams {
   const [bits, sub, regions, rate, filter, ...landings] = text.split(separator).map(unescapeField);
   if (filter === undefined) {

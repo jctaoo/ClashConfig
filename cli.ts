@@ -45,6 +45,8 @@ const ClashSubInformationSchema = z.object({
 });
 
 const KV_BINDING = "KV";
+const landingHelp =
+  'Set "region": "sg" to group Singapore exits, or omit region for a standalone group. Set "viaRegion": "hk" for a Hong Kong dialer. See README for examples.';
 
 /**
  * Generate a new user token in the format sk-xxxx
@@ -233,7 +235,8 @@ function logSubInfo(subInfo: ClashSubInformationCLI, kvKey?: string): void {
   }
 
   for (const landing of subInfo.landingProxies ?? []) {
-    console.log(`  🛬 Landing Proxy:   ${landing.name} (${landing.proxy.type}, via ${landing.viaRegion})`);
+    const group = landing.region ? `region ${landing.region}` : "standalone";
+    console.log(`  🛬 Landing Proxy:   ${landing.name} (${landing.proxy.type}, ${group}, via ${landing.viaRegion})`);
   }
 }
 
@@ -373,7 +376,7 @@ yargs(hideBin(process.argv))
 
       let landingProxies: LandingProxy[] | undefined;
       if (configureLandingProxies) {
-        console.log("See README for the landingProxies JSON format. Set viaRegion to the airport region, e.g. hk.");
+        console.log(landingHelp);
         const content = await editor({
           message: "Landing proxies (JSON array):",
           default: "[]",
@@ -540,6 +543,7 @@ yargs(hideBin(process.argv))
 
       console.log("\n✏️  Opening editor to update subscription...");
       console.log("💡 Tip: Modify the JSON and save to update the subscription.");
+      console.log(landingHelp);
       console.log("⚠️  Note: The 'token' field is read-only and cannot be changed.\n");
 
       // Create a clean version for editing (without content field to keep it clean)

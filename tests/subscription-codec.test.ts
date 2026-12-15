@@ -18,6 +18,7 @@ const settings: SubscriptionParams = {
   landing: [
     {
       name: "出口~A",
+      region: "sg",
       viaRegion: "hk",
       proxy: { type: "socks5", server: "a.example", port: 1, username: "", password: "~\0🔑", udp: false },
     },
@@ -62,6 +63,9 @@ const wire = [
   "7",
   "12",
   "2",
+  "sg",
+  "",
+  "",
 ].join("\0");
 
 function compressed(text: string | Uint8Array) {
@@ -103,7 +107,7 @@ test("invalid, repeated and mixed payloads return 400 without upstream requests 
   const valid = compressed(wire);
   const bad = [
     "",
-    "2.AA",
+    "2." + valid.slice(2),
     "1.not+base64",
     "1.AA",
     "1.AA==",
@@ -116,9 +120,9 @@ test("invalid, repeated and mixed payloads return 400 without upstream requests 
       ["0", sub, "", "-1", ""],
       ["0", sub, "", "", "oops~q"],
       [...header, "missing"],
-      [...header, "name", "hk", "host", "0", "", "", "0"],
-      [...header, "name", "hk", "host", "443", "", "", "8"],
-      [...header, "name", "hk", "host", "443", "", "secret", "0"],
+      [...header, "name", "hk", "host", "0", "", "", "0", "sg"],
+      [...header, "name", "hk", "host", "443", "", "", "8", "sg"],
+      [...header, "name", "hk", "host", "443", "", "secret", "0", "sg"],
     ].map((fields) => compressed(fields.join("\0"))),
     compressed(header.join("\0") + "x".repeat(65536)),
     valid + "&p=" + valid,
