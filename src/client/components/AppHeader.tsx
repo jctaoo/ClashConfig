@@ -1,17 +1,7 @@
 import { useState } from "react";
 import { IconBrandAndroid, IconBrandApple } from "@tabler/icons-react";
 import { useTheme } from "next-themes";
-import {
-  ArrowUpRight,
-  Download,
-  Github,
-  KeyRound,
-  Monitor,
-  MonitorSmartphone,
-  Moon,
-  SquareTerminal,
-  Sun,
-} from "lucide-react";
+import { ArrowUpRight, Download, Github, KeyRound, Monitor, Moon, SquareTerminal, Sun } from "lucide-react";
 import { Link } from "react-router-dom";
 import GlideSelect from "@/client/components/GlideSelect";
 import { Button } from "@/client/components/ui/button";
@@ -31,24 +21,22 @@ const themeOptions = [
   { value: "dark", label: "深色", icon: <Moon className="size-[18px] shrink-0" aria-hidden="true" /> },
 ];
 
+const flClash = { name: "FlClash", href: "https://github.com/concord-net/FlClash/releases/latest" };
+
 const downloads = [
-  { name: "Stash", platform: "iOS", icon: IconBrandApple, href: "https://apps.apple.com/app/id1596063349" },
+  { platform: "iOS", icon: IconBrandApple, name: "Stash", href: "https://apps.apple.com/app/id1596063349" },
+  { platform: "Android", icon: IconBrandAndroid, ...flClash },
   {
-    name: "FlClash",
-    platform: "Android、Windows、macOS、Linux",
-    icon: MonitorSmartphone,
-    href: "https://github.com/concord-net/FlClash/releases/latest",
-  },
-  {
-    name: "Clash Meta for Android",
     platform: "Android",
     icon: IconBrandAndroid,
+    name: "Clash Meta for Android",
     href: "https://github.com/MetaCubeX/ClashMetaForAndroid/releases/latest",
   },
+  { platform: "Windows、macOS、Linux", icon: Monitor, ...flClash },
   {
-    name: "Mihomo",
     platform: "裸核（命令行）",
     icon: SquareTerminal,
+    name: "Mihomo",
     href: "https://github.com/MetaCubeX/mihomo/releases/latest",
   },
 ];
@@ -68,12 +56,12 @@ function DownloadMenu() {
         className="w-76 max-w-[calc(100vw-1rem)] motion-reduce:animate-none"
       >
         {downloads.map(({ name, platform, icon: Icon, href }) => (
-          <DropdownMenuItem key={href} asChild className="cursor-pointer gap-3 py-2">
+          <DropdownMenuItem key={`${platform}-${name}`} asChild className="cursor-pointer gap-3 py-2">
             <a href={href} target="_blank" rel="noopener noreferrer">
               <Icon className="size-5 text-foreground" aria-hidden="true" />
               <span className="grid min-w-0 flex-1 gap-0.5">
-                <span className="font-medium">{name}</span>
-                <span className="text-xs text-muted-foreground">{platform}</span>
+                <span className="font-medium">{platform}</span>
+                <span className="text-xs text-muted-foreground">{name}</span>
               </span>
               <ArrowUpRight aria-hidden="true" />
             </a>
