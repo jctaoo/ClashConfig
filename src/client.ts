@@ -7,6 +7,7 @@ export enum ClientType {
   UnknownClash,
 
   MihomoBare,
+  FlClash,
 }
 
 export enum ClientCoreType {
@@ -20,6 +21,7 @@ export function clientCoreType(type: ClientType): ClientCoreType {
       return ClientCoreType.ClashPremium;
     case ClientType.ClashXMeta:
     case ClientType.ClashVerge:
+    case ClientType.FlClash:
     case ClientType.ClashMetaForAndroid:
     case ClientType.MihomoBare:
     case ClientType.ClashParty:
@@ -62,6 +64,10 @@ export function checkUserAgent(userAgent: string): ClientInfo | null {
       clientPlatform: null,
       supportsNodePolicy: major > 5 || (major === 5 && minor >= 1),
     };
+  }
+
+  if (userAgent.toLowerCase().startsWith("flclash/")) {
+    return { clientType: ClientType.FlClash, clientPlatform: null };
   }
 
   // check clash verge rev

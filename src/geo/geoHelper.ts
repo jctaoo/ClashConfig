@@ -1,4 +1,3 @@
-import protobuf from "protobufjs/light";
 import { mihomo } from "./geo";
 
 const {
@@ -17,7 +16,7 @@ const {
  */
 export async function extractGeoDomains(geoSiteUrl: string, countryCodes: string[]): Promise<Record<string, string[]>> {
   const startTime = performance.now();
-  
+
   try {
     // TODO: 缓存 github 请求来降低 cpu 时间
     const fetchStartTime = performance.now();
@@ -27,7 +26,7 @@ export async function extractGeoDomains(geoSiteUrl: string, countryCodes: string
     console.log(`[Geo] Fetch geosite data: ${fetchDuration.toFixed(2)}ms`);
 
     const decodeStartTime = performance.now();
-    
+
     const bytes = new Uint8Array(data);
 
     const geoSiteList = GeoSiteList.decode(bytes);
@@ -41,14 +40,14 @@ export async function extractGeoDomains(geoSiteUrl: string, countryCodes: string
         if (!i.domain) return [];
 
         const filteredDomain = i.domain.filter(
-          (d) => d.type && [DomainType.Plain, DomainType.Domain, DomainType.Full].includes(d.type)
+          (d) => d.type && [DomainType.Plain, DomainType.Domain, DomainType.Full].includes(d.type),
         );
 
         return [i.countryCode!.toLowerCase(), filteredDomain.map((d) => d.value).filter((d) => !!d)];
       });
     const count = domainList.flatMap((i) => i[1]).length;
     const domainMap = Object.fromEntries(domainList);
-    
+
     const decodeDuration = performance.now() - decodeStartTime;
     console.log(`[Geo] Decode and filter domains: ${decodeDuration.toFixed(2)}ms`);
 
@@ -57,6 +56,6 @@ export async function extractGeoDomains(geoSiteUrl: string, countryCodes: string
     return domainMap;
   } finally {
     const duration = performance.now() - startTime;
-    console.log(`[Geo] Extract geo domains for: ${countryCodes.join(', ')}: ${duration.toFixed(2)}ms`);
+    console.log(`[Geo] Extract geo domains for: ${countryCodes.join(", ")}: ${duration.toFixed(2)}ms`);
   }
 }

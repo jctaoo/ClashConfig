@@ -393,6 +393,21 @@ test("Token subscriptions generate landing YAML from KV without leaking credenti
   assert.equal(content["proxy-groups"].filter((group: { name: string }) => group.name === landing().name).length, 1);
 });
 
+test("FlClash on Windows can download a Token subscription with a landing proxy", async () => {
+  const response = await tokenRequest([landing()], "FlClash/v0.9.4 clash-verge Platform/windows");
+  assert.equal(response.status, 200);
+  const content = parseYAML(await response.text()) as ReturnType<typeof convert>;
+  const node = content.proxies.at(-1);
+  assert.equal(node["dialer-proxy"], "🇭🇰 香港节点");
+  assert.equal(node.udp, false);
+});
+
+test("a FlClash mention in an unrelated User-Agent does not grant subscription access", async () => {
+  const response = await tokenRequest(undefined, "Mozilla/5.0 FlClash/v0.9.4");
+  assert.equal(response.status, 400);
+  assert.equal(vi.mocked(env.KV.getWithMetadata).mock.calls.length, 0);
+});
+
 test("Token subscriptions without landing configuration retain their existing behavior", async () => {
   const response = await tokenRequest(undefined);
   assert.equal(response.status, 200);

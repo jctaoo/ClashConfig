@@ -76,7 +76,7 @@ test.each([
   expect(fetch).toHaveBeenCalledExactlyOnceWith(upstream, expect.anything());
 });
 
-test("Clash Verge applies node filters, direct DNS and custom routing", async () => {
+test.each(["clash-verge/v2.4.2", "flclash/v0.9.4"])("%s applies filters, DNS and routing", async (ua) => {
   const params = new URLSearchParams({
     sub: upstream,
     regions: "HK,JP,SG",
@@ -86,6 +86,6 @@ test("Clash Verge applies node filters, direct DNS and custom routing", async ()
     rules: "always-resolve",
     quic: "false",
   });
-  const yaml = await requestYaml(`/sub?${params}`, "clash-verge/v2.4.2");
+  const yaml = await requestYaml(`/sub?${params}`, ua);
   await expect(yaml).toMatchFileSnapshot("./__snapshots__/clash-verge.yaml");
 });
