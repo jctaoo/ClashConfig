@@ -4,8 +4,15 @@ import * as m from "motion/react-m";
 import { Ticket } from "@/client/components/Ticket";
 import { Button } from "@/client/components/ui/button";
 import { cn } from "@/client/lib/utils";
+import { dnsOverHttpsServers } from "@/convert/dns-policy";
 import type { StationInteraction } from "./useStationInteraction";
-import { describeStation, settledDnsLabel, type StationId, type StationDetail } from "./dns-presentation";
+import {
+  describeStation,
+  resolverNames,
+  settledDnsLabel,
+  type StationId,
+  type StationDetail,
+} from "./dns-presentation";
 import type { DnsScene } from "./dns-scene";
 import type { RouteOutcome, Tone } from "./route-outcome";
 
@@ -65,6 +72,30 @@ function StationHeader({ detail, tone, reducedMotion, onClose }: HeaderProps) {
       </div>
       <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{detail.summary}</p>
     </>
+  );
+}
+
+function DnsServerAddresses() {
+  return (
+    <details className="mt-2.5 border-t border-dashed border-border/70 pt-2 text-xs">
+      <summary className="w-fit cursor-pointer rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+        查看 DNS 服务器地址
+      </summary>
+      <dl className="mt-2 grid gap-2">
+        {(["domestic", "international"] as const).map((resolver) => (
+          <div key={resolver} className="min-w-0">
+            <dt className="font-medium">{resolverNames[resolver]}</dt>
+            <dd className="mt-1 font-mono text-[11px] text-muted-foreground wrap-anywhere">
+              {dnsOverHttpsServers[resolver].map((address) => (
+                <code key={address} className="block">
+                  {address}
+                </code>
+              ))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }
 
@@ -134,6 +165,7 @@ export function StationDetails({ interaction, scene, outcome, reducedMotion }: P
                     {detail.note}
                   </p>
                 )}
+                {active === "dns" && <DnsServerAddresses />}
               </Ticket>
             </m.div>
           </m.div>

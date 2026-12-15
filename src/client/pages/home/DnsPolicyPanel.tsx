@@ -1,10 +1,10 @@
 import { useId } from "react";
+import { ExternalLink } from "lucide-react";
 import { DnsPolicyVisualizer } from "@/client/components/dns-visualizer/DnsPolicyVisualizer";
 import RubberSegment from "@/client/components/RubberSegment";
 import { Label } from "@/client/components/ui/label";
 import { useConfigStore } from "@/client/stores/config-store";
 import { dnsNameserverOptions, dnsRuleOptions, type DNSPolicy } from "@/convert/dns-policy";
-import { DnsDocs } from "./DnsDocs";
 import "./dns-policy-panel.css";
 
 const nameserverLabels: Record<DNSPolicy["nameserver"], string> = { direct: "国内 DNS", strict: "国际 DNS" };
@@ -114,7 +114,17 @@ export function DnsPolicyPanel({ disabled }: { disabled: boolean }) {
           aria-hidden="true"
         />
         <DnsPolicyVisualizer {...dnsPolicy} disabled={disabled} />
-        <DnsDocs nameserver={nameserver} rules={rules} />
+        <div className="mt-4 flex justify-end">
+          <a
+            href="https://wiki.metacubex.one/config/dns/diagram/"
+            target="_blank"
+            rel="noreferrer noopener"
+            className="inline-flex items-center gap-1 rounded-sm text-xs text-muted-foreground hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            Mihomo DNS 解析流程
+            <ExternalLink className="size-3.5" aria-hidden="true" />
+          </a>
+        </div>
       </div>
     </div>
   );

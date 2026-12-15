@@ -19,7 +19,7 @@ interface DnsLabel {
   tone: Tone;
 }
 
-const resolverNames = { domestic: "国内 DNS", international: "国际 DNS" };
+export const resolverNames = { domestic: "国内 DNS", international: "国际 DNS" };
 const geoIpRule = "GEOIP,CN,🇨🇳 国内网站";
 const fallbackRule = "MATCH,🐟 漏网之鱼";
 const gateLabels: Record<GeoIpOutcome, string> = { skipped: "no-resolve", matched: "命中", missed: "未命中" };
@@ -172,7 +172,8 @@ export function describePlayback(scene: DnsScene, phase: PlaybackPhase, outcome:
 
 export type PlaybackPresentation = ReturnType<typeof describePlayback>;
 
-function siteDetail({ site }: DnsScene): StationDetail {
+function siteDetail({ site, defaultResolver }: DnsScene): StationDetail {
+  const domesticDns = defaultResolver === "international" ? "nameserver-policy 指定的国内 DNS" : "国内 DNS";
   return {
     title: site.domain,
     badge: site.sublabel,
@@ -185,6 +186,7 @@ function siteDetail({ site }: DnsScene): StationDetail {
       },
       { label: "入站模式", value: "enhanced-mode: fake-ip（首次 TCP 仅带域名）", mono: true },
     ],
+    note: `命中域名规则时，国内网站由${domesticDns} 解析后直连，国外网站由代理端解析并走代理。`,
   };
 }
 
@@ -268,6 +270,7 @@ function gateDetail({ queries, geoIpOutcome, destination }: DnsScene): StationDe
       { label: "判定依据", value: basis, mono: Boolean(lookup) },
       { label: "分流去向", value: route },
     ],
+    note: lookup ? "GEOIP,CN 可主动解析域名获取目标 IP。" : "no-resolve 只检查已知的目标 IP，不主动发起 DNS 查询。",
   };
 }
 
