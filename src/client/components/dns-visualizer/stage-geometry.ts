@@ -25,9 +25,7 @@ export interface StageGeometry {
   probeEnd: Point2D;
   proxyPath: CubicCurve;
   directPath: CubicCurve;
-  ipTagPos: Point2D;
-  ipTagStage1Pos: Point2D;
-  ipTagStage2Pos: Point2D;
+  ipTags: Record<"single" | "first" | "second", Point2D>;
 }
 
 export function evaluateCubic(curve: CubicCurve, t: number): Point2D {
@@ -79,9 +77,11 @@ export const horizontalGeometry: StageGeometry = {
     p2: { x: 406, y: 166 },
     p3: { x: 454, y: 166 },
   },
-  ipTagPos: { x: 350, y: 76 },
-  ipTagStage1Pos: { x: 238, y: 76 },
-  ipTagStage2Pos: { x: 354, y: 76 },
+  ipTags: {
+    single: { x: 350, y: 76 },
+    first: { x: 238, y: 76 },
+    second: { x: 354, y: 76 },
+  },
 };
 
 const compactGate: Point2D = { x: 84, y: 124 };
@@ -117,9 +117,11 @@ export const compactGeometry: StageGeometry = {
     p3: { x: 236, y: 182 },
   },
   // 窄屏的节点使用固定字号，IP 标签放在 DNS 节点上方的独立区域。
-  ipTagPos: { x: 236, y: 50 },
-  ipTagStage1Pos: { x: 236, y: 36 },
-  ipTagStage2Pos: { x: 236, y: 62 },
+  ipTags: {
+    single: { x: 236, y: 50 },
+    first: { x: 236, y: 36 },
+    second: { x: 236, y: 62 },
+  },
 };
 
 export function probeTracks(geometry: StageGeometry) {

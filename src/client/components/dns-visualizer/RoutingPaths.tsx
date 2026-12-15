@@ -9,9 +9,9 @@ import {
   type Point2D,
   type StageGeometry,
 } from "./stage-geometry";
-import type { Exit } from "./dns-scene";
-import type { Playback } from "./useDnsPlayback";
-import type { Tone } from "./route-outcome";
+import { exits, type Exit } from "./dns-scene";
+import type { PlaybackPresentation } from "./dns-presentation";
+import type { PlaybackProgress } from "./useDnsPlayback";
 
 const COMET_TAIL_SAMPLES = 9;
 const idleColor = "var(--dns-track-idle)";
@@ -200,14 +200,13 @@ function Ripple({ center, radius, delay = 0 }: { center: Point2D; radius: number
 interface PathsProps {
   geometry: StageGeometry;
   destination: Exit;
-  dnsTone: Tone;
-  hasQueries: boolean;
   span: number;
-  playback: Playback;
+  presentation: PlaybackPresentation;
+  progress: PlaybackProgress;
 }
 
-export function RoutingPaths({ geometry, destination, dnsTone, hasQueries, span, playback }: PathsProps) {
-  const { phase, progress, completed, settled, decided } = playback;
+export function RoutingPaths({ geometry, destination, span, presentation, progress }: PathsProps) {
+  const { phase, completed, settled, decided, dns, hasQueries } = presentation;
   const { gate, probeStart, probeEnd, entryPath } = geometry;
   const tracks = probeTracks(geometry);
   const target = destination === "direct" ? geometry.directPath : geometry.proxyPath;
@@ -222,7 +221,7 @@ export function RoutingPaths({ geometry, destination, dnsTone, hasQueries, span,
     <>
       <g stroke={idleColor} fill="none" strokeWidth={2} strokeLinecap="round">
         <path d={entryD} />
-        {(["proxy", "direct"] as const).map((exit) => {
+        {exits.map((exit) => {
           const endpoint = exit === "direct" ? geometry.directPath.p3 : geometry.proxyPath.p3;
           const active = destination === exit && onExit;
           return (
@@ -266,7 +265,7 @@ export function RoutingPaths({ geometry, destination, dnsTone, hasQueries, span,
       )}
 
       {hasQueries ? (
-        <g color={`var(--dns-${dnsTone})`}>
+        <g color={`var(--dns-${dns.tone})`}>
           <Probe
             {...tracks.query}
             progress={progress.query}

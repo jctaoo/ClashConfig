@@ -1,21 +1,17 @@
 import { RotateCcw } from "lucide-react";
 import RubberSegment from "@/client/components/RubberSegment";
 import { Button } from "@/client/components/ui/button";
-import type { Exit, SiteOrigin } from "./dns-scene";
+import { exits, siteOrigins, type Exit, type SiteOrigin } from "./dns-scene";
 import type { Tone } from "./route-outcome";
 
-const sites = [
-  { value: "domestic", label: "国内" },
-  { value: "overseas", label: "国外" },
-] as const;
-const exits = [
-  { value: "proxy", label: "代理" },
-  { value: "direct", label: "直连" },
-] as const;
+const siteLabels: Record<SiteOrigin, string> = { domestic: "国内", overseas: "国外" };
+const exitLabels: Record<Exit, string> = { proxy: "代理", direct: "直连" };
+const siteOptions = siteOrigins.map((value) => ({ value, label: siteLabels[value] }));
+const exitOptions = exits.map((value) => ({ value, label: exitLabels[value] }));
 
 interface ChoiceProps<Value extends string> {
   label: string;
-  options: readonly { value: Value; label: string }[];
+  options: { value: Value; label: string }[];
   value: Value;
   onChange: (value: Value) => void;
   disabled: boolean;
@@ -28,7 +24,7 @@ function DemoChoice<Value extends string>({ label, options, value, onChange, dis
       <RubberSegment
         aria-label={`演示${label}（仅动画演示）`}
         className="w-19 text-xs [--rs-focus:var(--ring)] [&_button]:px-1 [&_span]:px-1"
-        items={[...options]}
+        items={options}
         value={value}
         onChange={(_, index) => {
           onChange(options[index].value);
@@ -85,8 +81,14 @@ export function DnsVisualizerControls({
         <span>{cue}</span>
       </div>
       <div className="ms-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
-        <DemoChoice label="站点" options={sites} value={origin} onChange={onOriginChange} disabled={disabled} />
-        <DemoChoice label="兜底" options={exits} value={fallback} onChange={onFallbackChange} disabled={disabled} />
+        <DemoChoice label="站点" options={siteOptions} value={origin} onChange={onOriginChange} disabled={disabled} />
+        <DemoChoice
+          label="兜底"
+          options={exitOptions}
+          value={fallback}
+          onChange={onFallbackChange}
+          disabled={disabled}
+        />
         <Button
           type="button"
           variant="ghost"

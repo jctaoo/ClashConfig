@@ -1,6 +1,7 @@
 import { dnsOverHttpsServers } from "../../../convert/dns-policy";
 import type { DnsQuery, DnsScene, Exit, GeoIpOutcome } from "./dns-scene";
 import type { RouteOutcome, Tone } from "./route-outcome";
+import type { PlaybackPhase } from "./useDnsPlayback";
 
 export type StationId = "site" | "dns" | "gate" | Exit;
 
@@ -12,7 +13,7 @@ export interface StationDetail {
   note?: string;
 }
 
-export interface DnsLabel {
+interface DnsLabel {
   title: string;
   subtitle: string;
   tone: Tone;
@@ -21,13 +22,13 @@ export interface DnsLabel {
 const resolverNames = { domestic: "国内 DNS", international: "国际 DNS" };
 const geoIpRule = "GEOIP,CN,🇨🇳 国内网站";
 const fallbackRule = "MATCH,🐟 漏网之鱼";
-export const gateLabels: Record<GeoIpOutcome, string> = { skipped: "no-resolve", matched: "命中", missed: "未命中" };
+const gateLabels: Record<GeoIpOutcome, string> = { skipped: "no-resolve", matched: "命中", missed: "未命中" };
 
 function servers(resolver: DnsQuery["resolver"]) {
   return dnsOverHttpsServers[resolver].map((url) => new URL(url).hostname).join(" · ");
 }
 
-export function regionLabel(query: DnsQuery) {
+function regionLabel(query: DnsQuery) {
   return query.resultRegion === "cn" ? "境内 IP" : "境外 IP";
 }
 
@@ -47,7 +48,7 @@ function queryLabel(query: DnsQuery): DnsLabel {
 }
 
 /** 查询时只提示当前轮次的结果，避免把第二轮的暴露标到第一轮。 */
-export function describeQuery(query: DnsQuery, twoRounds: boolean) {
+function describeQuery(query: DnsQuery, twoRounds: boolean) {
   const label = queryLabel(query);
   if (twoRounds && query.purpose === "rule") {
     return { ...label, cue: "第 1 轮：国际 DNS 查 IP 判定分流" };
@@ -92,6 +93,84 @@ export function settledDnsLabel({ queries, defaultResolver }: DnsScene): DnsLabe
   }
   return { ...label, subtitle: first.exposedToDomesticDns ? "暴露 · 建连复用" : "就近查询 · 建连复用" };
 }
+
+// answer 阶段的 IP 仍在返回途中，到达分流节点后才计入已完成的查询。
+function completedQueries(phase: PlaybackPhase, total: number) {
+  switch (phase.kind) {
+    case "entry":
+      return 0;
+    case "query":
+    case "answer":
+      return phase.index;
+    case "pause":
+      return phase.index + 1;
+    default:
+      return total;
+  }
+}
+
+function hitStation(phase: PlaybackPhase, scene: DnsScene): StationId | null {
+  switch (phase.kind) {
+    case "answer":
+      return "dns";
+    case "pause":
+      return "gate";
+    case "exit":
+      return scene.queries.at(-1)?.purpose === "rule" ? "gate" : null;
+    case "arrived":
+      return scene.destination;
+    default:
+      return null;
+  }
+}
+
+function describeStamp(query: DnsQuery, twoRounds: boolean) {
+  const region = regionLabel(query);
+  const { tone } = queryLabel(query);
+  if (!twoRounds) {
+    return { slot: "single", text: region, tone } as const;
+  }
+  if (query.purpose === "rule") {
+    return { slot: "first", text: `① ${region} A`, tone } as const;
+  }
+  return { slot: "second", text: `② ${region} B`, tone } as const;
+}
+
+/** 从同一播放阶段派生工具栏、节点和路径所需的展示信息。 */
+export function describePlayback(scene: DnsScene, phase: PlaybackPhase, outcome: RouteOutcome) {
+  const { queries } = scene;
+  const hasQueries = queries.length > 0;
+  const twoRounds = queries.length === 2;
+  const completed = completedQueries(phase, queries.length);
+  const decided = scene.geoIpOutcome === "skipped" || completed > 0;
+  const settled = phase.kind === "idle" || phase.kind === "arrived";
+
+  // 切换策略时，上一帧的轮次可能已经超出新场景的查询范围。
+  const current = "index" in phase ? queries[phase.index] : undefined;
+  const step = current && describeQuery(current, twoRounds);
+  // 入场时节点先显示首轮 DNS，工具栏等到发出查询再切换到该轮提示。
+  const preview = phase.kind === "entry" && queries[0] ? queryLabel(queries[0]) : undefined;
+  const round = "index" in phase ? phase.index + 1 : Math.max(1, completed);
+  const roundLabel = settled ? "×2" : `${round}/2`;
+
+  return {
+    phase,
+    completed,
+    settled,
+    decided,
+    hasQueries,
+    activeDns: hasQueries && phase.kind !== "entry",
+    dns: step ?? preview ?? settledDnsLabel(scene),
+    roundLabel: twoRounds ? roundLabel : undefined,
+    cue: step?.cue ?? outcome.cue,
+    tone: step?.tone ?? outcome.tone,
+    hit: hitStation(phase, scene),
+    gateSuffix: decided ? gateLabels[scene.geoIpOutcome] : "判定中",
+    stamps: queries.slice(0, completed).map((query) => describeStamp(query, twoRounds)),
+  };
+}
+
+export type PlaybackPresentation = ReturnType<typeof describePlayback>;
 
 function siteDetail({ site }: DnsScene): StationDetail {
   return {

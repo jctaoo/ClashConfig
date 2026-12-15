@@ -1,19 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, expect, it } from "vitest";
-import type { DNSPolicy } from "../src/convert/dns-policy";
+import { dnsNameserverOptions, dnsRuleOptions, type DNSPolicy } from "../src/convert/dns-policy";
 import {
   buildDnsScene,
+  exits,
+  siteOrigins,
   type DnsQuery,
   type Exit,
   type SiteOrigin,
   type GeoIpOutcome,
 } from "../src/client/components/dns-visualizer/dns-scene";
 import { describeRoute, type Tone } from "../src/client/components/dns-visualizer/route-outcome";
-import {
-  describeQuery,
-  describeStation,
-  settledDnsLabel,
-} from "../src/client/components/dns-visualizer/dns-presentation";
+import { describePlayback, describeStation } from "../src/client/components/dns-visualizer/dns-presentation";
 import {
   compactGeometry,
   evaluateCubic,
@@ -88,13 +86,20 @@ const scenarios: Scenario[] = [
 
 describe("DNS 场景", () => {
   it("覆盖所有策略、站点和兜底出口组合", () => {
-    const inputs = scenarios.map((row) => row.slice(0, 4).join("|"));
-    expect(new Set(inputs).size).toBe(16);
-    expect(inputs).toHaveLength(16);
+    // 只从选项推导输入组合。新增选项后，缺少独立预期的场景会在这里报错。
+    const policies = dnsNameserverOptions.flatMap((nameserver) =>
+      dnsRuleOptions.map((rules) => ({ nameserver, rules })),
+    );
+    const demos = siteOrigins.flatMap((origin) => exits.map((fallback) => ({ origin, fallback })));
+    const expected = policies.flatMap((policy) => demos.map((demo) => ({ ...policy, ...demo })));
+    const inputs = scenarios.map(([origin, nameserver, rules, fallback]) => ({ origin, nameserver, rules, fallback }));
+
+    expect(inputs).toHaveLength(expected.length);
+    expect(inputs).toEqual(expect.arrayContaining(expected));
   });
 
   it.each(scenarios)("%s | %s | %s | %s", (origin, nameserver, rules, fallback, geoIp, destination, tone, queries) => {
-    const scene = buildDnsScene({ nameserver, rules }, fallback, origin);
+    const scene = buildDnsScene({ nameserver, rules, fallback, origin });
     const outcome = describeRoute(scene);
     expect(scene.geoIpOutcome).toBe(geoIp);
     expect(scene.destination).toBe(destination);
@@ -110,18 +115,38 @@ describe("DNS 场景", () => {
   });
 
   it("海外站兜底直连在第二轮才出现暴露提示", () => {
-    const scene = buildDnsScene({ nameserver: "strict", rules: "always-resolve" }, "direct", "overseas");
+    const scene = buildDnsScene({
+      nameserver: "strict",
+      rules: "always-resolve",
+      fallback: "direct",
+      origin: "overseas",
+    });
     const outcome = describeRoute(scene);
-    assert(scene.queries.length === 2);
-    expect(describeQuery(scene.queries[0], true).tone).not.toBe("leak");
-    expect(describeQuery(scene.queries[1], true).tone).toBe("leak");
-    expect(settledDnsLabel(scene).tone).toBe("leak");
+    const first = describePlayback(scene, { kind: "query", index: 0 }, outcome);
+    const second = describePlayback(scene, { kind: "query", index: 1 }, outcome);
+    const arrived = describePlayback(scene, { kind: "arrived" }, outcome);
+
+    expect(first.dns.tone).not.toBe("leak");
+    expect(first.cue).not.toContain("暴露");
+    expect(second.dns.tone).toBe("leak");
+    expect(second.cue).toContain("暴露");
+    expect(second.stamps).toMatchObject([{ slot: "first", tone: "caution" }]);
+    expect(arrived.dns.tone).toBe("leak");
+    expect(arrived.stamps).toMatchObject([
+      { slot: "first", tone: "caution" },
+      { slot: "second", tone: "leak" },
+    ]);
     expect(describeStation("dns", scene, outcome).badge).toContain("第 2 轮");
     expect(outcome.result).toContain("第 2 轮暴露");
   });
 
   it("直连详情显示重查后的建连 IP，不混用国际 DNS 的选路结果", () => {
-    const scene = buildDnsScene({ nameserver: "strict", rules: "always-resolve" }, "proxy", "domestic");
+    const scene = buildDnsScene({
+      nameserver: "strict",
+      rules: "always-resolve",
+      fallback: "proxy",
+      origin: "domestic",
+    });
     const outcome = describeRoute(scene);
     assert(scene.queries.length === 2);
     const [rule, dial] = scene.queries;
@@ -138,13 +163,63 @@ describe("DNS 场景", () => {
 
   it("跳过目标域名本地解析时区分两种默认 DNS", () => {
     for (const nameserver of ["strict", "direct"] as const) {
-      const scene = buildDnsScene({ nameserver, rules: "remote" }, "proxy", "overseas");
+      const scene = buildDnsScene({ nameserver, rules: "remote", fallback: "proxy", origin: "overseas" });
       const outcome = describeRoute(scene);
       const dns = describeStation("dns", scene, outcome);
       expect(dns.summary).toContain("目标网站域名");
       expect(dns.note?.includes("nameserver-policy")).toBe(nameserver === "strict");
       expect(describeStation("proxy", scene, outcome).rows[1].value).toContain("未为目标域名发起本地查询");
     }
+  });
+});
+
+describe("DNS 播放阶段", () => {
+  it("跳过本地查询时，DNS 节点始终不亮，也不显示 IP", () => {
+    const scene = buildDnsScene({ nameserver: "strict", rules: "remote", origin: "domestic", fallback: "proxy" });
+    const outcome = describeRoute(scene);
+    for (const kind of ["idle", "entry", "exit", "arrived"] as const) {
+      const view = describePlayback(scene, { kind }, outcome);
+      expect(view.activeDns).toBe(false);
+      expect(view.roundLabel).toBeUndefined();
+      expect(view.stamps).toEqual([]);
+      expect(view.gateSuffix).toBe("no-resolve");
+    }
+  });
+
+  it("单次查询要等答案送达分流节点才显示 IP 和判定结果", () => {
+    const scene = buildDnsScene({
+      nameserver: "direct",
+      rules: "always-resolve",
+      origin: "domestic",
+      fallback: "proxy",
+    });
+    const outcome = describeRoute(scene);
+    const answer = describePlayback(scene, { kind: "answer", index: 0 }, outcome);
+    const exit = describePlayback(scene, { kind: "exit" }, outcome);
+
+    expect(answer).toMatchObject({ activeDns: true, hit: "dns", stamps: [], gateSuffix: "判定中" });
+    expect(exit).toMatchObject({ hit: "gate", gateSuffix: "命中", stamps: [{ slot: "single", text: "境内 IP" }] });
+    expect(exit.roundLabel).toBeUndefined();
+  });
+
+  it("两轮查询在暂停时保留第一轮，出站时显示第二轮，到达后显示总轮数", () => {
+    const scene = buildDnsScene({
+      nameserver: "strict",
+      rules: "always-resolve",
+      origin: "domestic",
+      fallback: "proxy",
+    });
+    const outcome = describeRoute(scene);
+    const entry = describePlayback(scene, { kind: "entry" }, outcome);
+    const pause = describePlayback(scene, { kind: "pause", index: 0 }, outcome);
+    const exit = describePlayback(scene, { kind: "exit" }, outcome);
+    const arrived = describePlayback(scene, { kind: "arrived" }, outcome);
+
+    expect(entry).toMatchObject({ activeDns: false, roundLabel: "1/2", stamps: [] });
+    expect(pause).toMatchObject({ activeDns: true, roundLabel: "1/2", hit: "gate", stamps: [{ slot: "first" }] });
+    expect(exit.roundLabel).toBe("2/2");
+    expect(exit.stamps).toHaveLength(2);
+    expect(arrived).toMatchObject({ roundLabel: "×2", hit: "direct", cue: outcome.cue });
   });
 });
 

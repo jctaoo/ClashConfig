@@ -1,6 +1,7 @@
 import type { DNSPolicy } from "../../../convert/dns-policy";
 
-export type Exit = "proxy" | "direct";
+export const exits = ["proxy", "direct"] as const;
+export type Exit = (typeof exits)[number];
 export type GeoIpOutcome = "matched" | "missed" | "skipped";
 
 const sites = {
@@ -21,7 +22,13 @@ const sites = {
 } as const;
 
 export type SiteOrigin = keyof typeof sites;
+export const siteOrigins = Object.keys(sites) as SiteOrigin[];
 type Site = (typeof sites)[SiteOrigin];
+
+export interface SceneInput extends DNSPolicy {
+  origin: SiteOrigin;
+  fallback: Exit;
+}
 
 export interface DnsQuery {
   purpose: "rule" | "direct-dial";
@@ -47,10 +54,10 @@ export type DnsScene = Scenario &
   );
 
 /** 演示未命中域名规则、首次仅带域名的 TCP 请求。样本 IP 归属固定，不发起实际查询。 */
-export function buildDnsScene(policy: DNSPolicy, fallback: Exit, origin: SiteOrigin): DnsScene {
+export function buildDnsScene({ nameserver, rules, fallback, origin }: SceneInput): DnsScene {
   const site = sites[origin];
-  const defaultResolver: DnsQuery["resolver"] = policy.nameserver === "direct" ? "domestic" : "international";
-  const geoIpOutcome = evaluateGeoIp(policy.rules, site.region);
+  const defaultResolver: DnsQuery["resolver"] = nameserver === "direct" ? "domestic" : "international";
+  const geoIpOutcome = evaluateGeoIp(rules, site.region);
   const destination = geoIpOutcome === "matched" ? "direct" : fallback;
   const scenario = { site, defaultResolver, geoIpOutcome };
   const lookup = geoIpOutcome === "skipped" ? undefined : ruleQuery(scenario, destination);

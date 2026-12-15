@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { StationId } from "./dns-presentation";
 
-/** 固定的详情优先于悬停和焦点预览。关闭时保留按钮焦点，等下一次进入再展开。 */
+/** 管理节点详情的预览和固定。固定的详情优先于悬停和键盘焦点触发的预览。 */
 export function useStationInteraction(disabled: boolean) {
   const container = useRef<HTMLElement>(null);
   const detailId = useId();
@@ -18,6 +18,14 @@ export function useStationInteraction(disabled: boolean) {
     setFocused(null);
   }
 
+  // Esc 只在当前实例的容器上处理，避免关闭其他实例中固定的详情。
+  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (event.key === "Escape" && active && !event.defaultPrevented) {
+      event.stopPropagation();
+      dismiss();
+    }
+  }
+
   useEffect(() => {
     if (disabled) {
       dismiss();
@@ -30,23 +38,14 @@ export function useStationInteraction(disabled: boolean) {
       return;
     }
 
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        dismiss();
-      }
-    }
     function onPointerDown(event: PointerEvent) {
       if (event.target instanceof Node && !container.current?.contains(event.target)) {
         dismiss();
       }
     }
 
-    window.addEventListener("keydown", onKeyDown);
     window.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("pointerdown", onPointerDown);
-    };
+    return () => window.removeEventListener("pointerdown", onPointerDown);
   }, [active]);
 
   function keepOpen() {
@@ -82,7 +81,7 @@ export function useStationInteraction(disabled: boolean) {
     };
   }
 
-  return { container, active, stationProps, detailId, pinned, dismiss, keepOpen, leave };
+  return { container, onKeyDown, active, stationProps, detailId, pinned, dismiss, keepOpen, leave };
 }
 
 export type StationInteraction = ReturnType<typeof useStationInteraction>;

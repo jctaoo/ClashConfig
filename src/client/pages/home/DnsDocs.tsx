@@ -18,11 +18,8 @@ const dnsServerGroups = [
 export function DnsDocs({ nameserver, rules }: DNSPolicy) {
   const resolvesByIp = rules === "always-resolve";
   const defaultDns = nameserver === "strict" ? "国际 DNS" : "国内 DNS";
-  const unmatchedDomesticDns = resolvesByIp
-    ? nameserver === "strict"
-      ? "国际 DNS 选路，国内 DNS 重查建连"
-      : "国内 DNS（直连复用）"
-    : "由代理解析";
+  const domesticLookup = nameserver === "strict" ? "国际 DNS 选路，国内 DNS 重查建连" : "国内 DNS（直连复用）";
+  const unmatchedDomesticDns = resolvesByIp ? domesticLookup : "由代理解析";
   const unmatchedOverseasDns = resolvesByIp ? defaultDns : "由代理解析";
   const rows = [
     { site: "国内网站", match: "命中", dns: "国内 DNS", route: "直连" },

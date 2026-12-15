@@ -2,10 +2,10 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Globe, MapPin, Server, ShieldCheck, TriangleAlert, Waypoints } from "lucide-react";
 import * as m from "motion/react-m";
 import { cn } from "@/client/lib/utils";
-import { gateLabels, regionLabel, type StationId, type DnsLabel } from "./dns-presentation";
-import type { DnsScene, Exit } from "./dns-scene";
+import type { StationId, PlaybackPresentation } from "./dns-presentation";
+import { exits, type DnsScene, type Exit } from "./dns-scene";
 import { compactGeometry, horizontalGeometry, type Point2D, type StageGeometry } from "./stage-geometry";
-import type { Playback } from "./useDnsPlayback";
+import type { PlaybackProgress } from "./useDnsPlayback";
 import type { StationInteraction } from "./useStationInteraction";
 import type { RouteOutcome, Tone } from "./route-outcome";
 import { RoutingPaths } from "./RoutingPaths";
@@ -36,9 +36,8 @@ function useStageGeometry() {
 interface StageProps {
   scene: DnsScene;
   outcome: RouteOutcome;
-  dns: DnsLabel;
-  steps: DnsLabel[];
-  playback: Playback;
+  presentation: PlaybackPresentation;
+  progress: PlaybackProgress;
   stationProps: StationInteraction["stationProps"];
 }
 
@@ -112,41 +111,20 @@ function IpStamp({ position, text, tone, animate }: { position: Point2D; text: s
   );
 }
 
-function hitStation({ phase }: Playback, scene: DnsScene): StationId | null {
-  switch (phase.kind) {
-    case "answer":
-      return "dns";
-    case "pause":
-      return "gate";
-    case "exit":
-      return scene.queries.at(-1)?.purpose === "rule" ? "gate" : null;
-    case "arrived":
-      return scene.destination;
-    default:
-      return null;
-  }
-}
-
-const exits: Record<Exit, { title: string; icon: typeof Server }> = {
+const exitStations: Record<Exit, { title: string; icon: typeof Server }> = {
   proxy: { title: "代理出口", icon: Waypoints },
   direct: { title: "直连出口", icon: Server },
 };
 
 const trailSpan: Record<Tone, number> = { direct: 0.24, proxy: 0.24, caution: 0.16, leak: 0.12 };
 
-export function DnsRoutingStage({ scene, outcome, dns, steps, playback, stationProps }: StageProps) {
+export function DnsRoutingStage({ scene, outcome, presentation, progress, stationProps }: StageProps) {
   const { container, geometry } = useStageGeometry();
   const { compact } = geometry;
-  const { phase, completed, settled, decided } = playback;
-  const { site, destination, queries } = scene;
-  const common = { geometry, stationProps, hit: hitStation(playback, scene) };
-  const hasQueries = queries.length > 0;
-  const twoRounds = queries.length === 2;
-  const positions = twoRounds ? [geometry.ipTagStage1Pos, geometry.ipTagStage2Pos] : [geometry.ipTagPos];
-  const activeDns = hasQueries && phase.kind !== "entry";
+  const { dns, activeDns, roundLabel, stamps, settled, decided, gateSuffix, hit } = presentation;
+  const { site, destination } = scene;
+  const common = { geometry, stationProps, hit };
   const DnsIcon = dns.tone === "direct" ? ShieldCheck : TriangleAlert;
-  const round = "index" in phase ? phase.index + 1 : Math.max(1, completed);
-  const gateSuffix = decided ? gateLabels[scene.geoIpOutcome] : "判定中";
 
   return (
     <div ref={container} className="relative z-10 w-full px-1 py-4 sm:px-2 sm:py-6">
@@ -162,25 +140,13 @@ export function DnsRoutingStage({ scene, outcome, dns, steps, playback, stationP
           <RoutingPaths
             geometry={geometry}
             destination={destination}
-            dnsTone={dns.tone}
-            hasQueries={hasQueries}
             span={trailSpan[outcome.tone]}
-            playback={playback}
+            presentation={presentation}
+            progress={progress}
           />
-          {queries.slice(0, completed).map((query, index) => {
-            const region = regionLabel(query);
-
-            const stamp = twoRounds ? [`① ${region} A`, `② ${region} B`][index] : region;
-            return (
-              <IpStamp
-                key={query.purpose}
-                position={positions[index]}
-                text={stamp}
-                tone={steps[index].tone}
-                animate={!settled}
-              />
-            );
-          })}
+          {stamps.map(({ slot, text, tone }) => (
+            <IpStamp key={slot} position={geometry.ipTags[slot]} text={text} tone={tone} animate={!settled} />
+          ))}
         </svg>
 
         <StationButton {...common} id="site">
@@ -202,9 +168,9 @@ export function DnsRoutingStage({ scene, outcome, dns, steps, playback, stationP
             title={
               <>
                 {dns.title}
-                {twoRounds && (
+                {roundLabel && (
                   <span className="dns-stage-step-pill rounded px-1 py-px font-mono text-[10px] leading-none">
-                    {settled ? "×2" : `${round}/2`}
+                    {roundLabel}
                   </span>
                 )}
               </>
@@ -218,8 +184,8 @@ export function DnsRoutingStage({ scene, outcome, dns, steps, playback, stationP
           {!compact && <span className="ms-1 text-muted-foreground">· {gateSuffix}</span>}
         </StationButton>
 
-        {(["proxy", "direct"] as const).map((exit) => {
-          const { title, icon: Icon } = exits[exit];
+        {exits.map((exit) => {
+          const { title, icon: Icon } = exitStations[exit];
           const chosen = destination === exit;
           const active = chosen && decided;
           const tone = active ? outcome.tone : exit;

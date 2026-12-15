@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { animate, useMotionValue, type MotionValue } from "motion/react";
-import type { DnsScene } from "./dns-scene";
+import type { DnsScene, SceneInput } from "./dns-scene";
 
 const preference = "(prefers-reduced-motion: reduce)";
 function subscribe(listener: () => void) {
@@ -13,27 +13,33 @@ function readPreference() {
   return window.matchMedia(preference).matches;
 }
 
-type Phase = { kind: "idle" | "entry" | "exit" | "arrived" } | { kind: "query" | "answer" | "pause"; index: number };
+// idle 和 arrived 都显示完整路线，只有实际播放到 arrived 时才触发到站波纹。
+export type PlaybackPhase =
+  | { kind: "idle" | "entry" | "exit" | "arrived" }
+  | { kind: "query" | "answer" | "pause"; index: number };
 
 const entryEase = [0.22, 1, 0.36, 1] as const;
 const exitEase = [0.16, 1, 0.3, 1] as const;
 
 /** 串行播放一次选路。React 只处理阶段切换，逐帧位置由 MotionValue 驱动。 */
-export function useDnsPlayback(scene: DnsScene, durationFactor: number, disabled: boolean) {
+export function useDnsPlayback(
+  input: SceneInput,
+  queries: DnsScene["queries"],
+  durationFactor: number,
+  disabled: boolean,
+) {
+  const { nameserver, rules, origin, fallback } = input;
   const [replayCount, setReplayCount] = useState(0);
-  const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  const [phase, setPhase] = useState<PlaybackPhase>({ kind: "idle" });
   const reducedMotion = useSyncExternalStore(subscribe, readPreference, () => true);
-  const previous = useRef({ scene, replayCount });
+  const previous = useRef({ ...input, replayCount });
   const entry = useMotionValue(1);
   const exit = useMotionValue(1);
   const query = useMotionValue(1);
   const answer = useMotionValue(1);
 
-  useLayoutEffect(() => {
-    // 初次挂载、Strict Mode 重放和偏好切换都直接显示终态。
-    const changed = previous.current.scene !== scene || previous.current.replayCount !== replayCount;
-    previous.current = { scene, replayCount };
-    const play = changed && !disabled && !reducedMotion;
+  // 每次渲染都会生成新的查询数组。开播时读取一次，避免展开详情时重启动画。
+  const startPlayback = useEffectEvent((play: boolean) => {
     for (const value of [entry, exit, query, answer]) {
       value.jump(play ? 0 : 1);
     }
@@ -44,7 +50,6 @@ export function useDnsPlayback(scene: DnsScene, durationFactor: number, disabled
 
     let active: MotionValue<number> | undefined;
     let pause: ReturnType<typeof setTimeout> | undefined;
-    const { queries } = scene;
 
     function travel(value: MotionValue<number>, duration: number, onComplete: () => void) {
       active = value;
@@ -91,35 +96,27 @@ export function useDnsPlayback(scene: DnsScene, durationFactor: number, disabled
       active?.stop();
       clearTimeout(pause);
     };
-  }, [scene, replayCount, disabled, reducedMotion, durationFactor, entry, exit, query, answer]);
+  });
 
-  const settled = phase.kind === "idle" || phase.kind === "arrived";
-  const completed = completedQueries(phase, scene.queries.length);
-  const decided = scene.geoIpOutcome === "skipped" || completed > 0;
+  useLayoutEffect(() => {
+    // 兜底选项即使未被命中也应触发重播。初次挂载和仅切换动效偏好时显示终态。
+    const last = previous.current;
+    const changed =
+      last.nameserver !== nameserver ||
+      last.rules !== rules ||
+      last.origin !== origin ||
+      last.fallback !== fallback ||
+      last.replayCount !== replayCount;
+    previous.current = { nameserver, rules, origin, fallback, replayCount };
+    return startPlayback(changed && !disabled && !reducedMotion);
+  }, [nameserver, rules, origin, fallback, replayCount, disabled, reducedMotion]);
 
   return {
     phase,
-    completed,
-    settled,
-    decided,
     reducedMotion,
     progress: { entry, exit, query, answer },
     replay: () => setReplayCount((count) => count + 1),
   };
 }
 
-function completedQueries(phase: Phase, total: number) {
-  switch (phase.kind) {
-    case "entry":
-      return 0;
-    case "query":
-    case "answer":
-      return phase.index;
-    case "pause":
-      return phase.index + 1;
-    default:
-      return total;
-  }
-}
-
-export type Playback = ReturnType<typeof useDnsPlayback>;
+export type PlaybackProgress = ReturnType<typeof useDnsPlayback>["progress"];

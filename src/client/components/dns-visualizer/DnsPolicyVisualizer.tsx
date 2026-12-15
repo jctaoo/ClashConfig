@@ -1,11 +1,11 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 import { ArrowRight, TriangleAlert } from "lucide-react";
 import { domAnimation, LazyMotion } from "motion/react";
 import type { DNSPolicy } from "@/convert/dns-policy";
 import { cn } from "@/client/lib/utils";
 import { buildDnsScene, type Exit, type SiteOrigin } from "./dns-scene";
 import { describeRoute, type RouteOutcome } from "./route-outcome";
-import { describeQuery, settledDnsLabel } from "./dns-presentation";
+import { describePlayback } from "./dns-presentation";
 import { useDnsPlayback } from "./useDnsPlayback";
 import { useStationInteraction } from "./useStationInteraction";
 import { DnsVisualizerControls } from "./DnsVisualizerControls";
@@ -55,24 +55,24 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
   const [origin, setOrigin] = useState<SiteOrigin>("domestic");
   const [fallback, setFallback] = useState<Exit>("proxy");
 
-  const scene = useMemo(
-    () => buildDnsScene({ nameserver, rules }, fallback, origin),
-    [nameserver, rules, fallback, origin],
-  );
+  const input = { nameserver, rules, fallback, origin };
+  const scene = buildDnsScene(input);
   const outcome = describeRoute(scene);
-  const playback = useDnsPlayback(scene, outcome.durationFactor, disabled);
+  const { phase, reducedMotion, progress, replay } = useDnsPlayback(
+    input,
+    scene.queries,
+    outcome.durationFactor,
+    disabled,
+  );
+  const presentation = describePlayback(scene, phase, outcome);
   const interaction = useStationInteraction(disabled);
-
-  const { phase, decided, reducedMotion } = playback;
-  const steps = scene.queries.map((query) => describeQuery(query, scene.queries.length === 2));
-  const current = "index" in phase ? steps[phase.index] : undefined;
-  const dns = current ?? (phase.kind === "entry" ? steps[0] : undefined) ?? settledDnsLabel(scene);
-  const engaged = steps.length > 0 && phase.kind !== "entry";
+  const { decided, dns, activeDns } = presentation;
 
   return (
     <LazyMotion features={domAnimation} strict>
       <section
         ref={interaction.container}
+        onKeyDown={interaction.onKeyDown}
         aria-label="DNS 策略路径演示"
         aria-describedby={resultId}
         aria-disabled={disabled || undefined}
@@ -81,25 +81,24 @@ export function DnsPolicyVisualizer({ nameserver, rules, disabled = false }: Dns
         <div className="dns-stage-bay relative">
           <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl" aria-hidden="true">
             <div className="dns-stage-ambient" data-layer={scene.destination} style={{ opacity: decided ? 1 : 0 }} />
-            <div className="dns-stage-ambient" data-layer={`dns-${dns.tone}`} style={{ opacity: engaged ? 1 : 0 }} />
+            <div className="dns-stage-ambient" data-layer={`dns-${dns.tone}`} style={{ opacity: activeDns ? 1 : 0 }} />
           </div>
           <DnsVisualizerControls
-            cue={current?.cue ?? outcome.cue}
-            tone={current?.tone ?? outcome.tone}
+            cue={presentation.cue}
+            tone={presentation.tone}
             origin={origin}
             fallback={fallback}
             onOriginChange={setOrigin}
             onFallbackChange={setFallback}
-            onReplay={playback.replay}
+            onReplay={replay}
             disabled={disabled}
             reducedMotion={reducedMotion}
           />
           <DnsRoutingStage
             scene={scene}
             outcome={outcome}
-            dns={dns}
-            steps={steps}
-            playback={playback}
+            presentation={presentation}
+            progress={progress}
             stationProps={interaction.stationProps}
           />
           <OutcomeBar outcome={outcome} id={resultId} />
