@@ -17,6 +17,7 @@ const formValues: ConfigFormValues = {
   level: "warning",
   regions: " ",
   rate: " ",
+  excludeInfoNodes: false,
   filter: " ",
   landingProxies: [],
 };
@@ -77,7 +78,7 @@ async function roundTrip(values: ConfigFormValues) {
 }
 
 test("trims the subscription and omits blank optional parameters", async () => {
-  const params = await roundTrip({ ...formValues, subUrl: " " + formValues.subUrl + " " });
+  const params = await roundTrip({ ...formValues, excludeInfoNodes: false, subUrl: " " + formValues.subUrl + " " });
   assert.equal(params.sub, formValues.subUrl);
   assert.equal(params.convert, true);
   assert.equal(params.nameserver, "direct");
@@ -89,10 +90,32 @@ test("trims the subscription and omits blank optional parameters", async () => {
   assert.equal(params.filter, undefined);
 });
 
+test("combines information node filtering with custom exclusions on normalized names", async () => {
+  const params = await roundTrip({ ...formValues, excludeInfoNodes: true, filter: " ^test|trial$ " });
+  assert.ok(params.filter);
+  const excluded = new RegExp(params.filter);
+  for (const name of [
+    "剩余流量 123 45 gb",
+    "距离下次重置还有 15 天",
+    "套餐到期 2027 01 01",
+    "到期时间 长期有效",
+    "官网 https example com",
+    "test hk",
+    "jp trial",
+  ]) {
+    assert.match(name, excluded);
+  }
+
+  for (const name of ["香港 01 低流量倍率", "日本 02 不限流量", "官网专线", "hk test"]) {
+    assert.doesNotMatch(name, excluded);
+  }
+});
+
 test("disabled optimization ignores invalid fields and never packs credentials", async () => {
   const params = await roundTrip({
     ...formValues,
     convert: false,
+    excludeInfoNodes: true,
     regions: "HK",
     rate: "0",
     filter: "trial",
@@ -110,6 +133,7 @@ test("preserves Unicode subscriptions and serializes optional filters", async ()
   const params = await roundTrip({
     ...formValues,
     subUrl: subscription,
+    excludeInfoNodes: false,
     regions: " HK,JP ",
     rate: " 02 ",
     filter: " (?i)\\b(test|trial)\\b ",

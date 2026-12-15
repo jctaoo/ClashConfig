@@ -278,6 +278,7 @@ function subscriptionPath(landingProxies: LandingProxy[], convert = true, region
     level: "warning",
     regions,
     rate: "",
+    excludeInfoNodes: false,
     filter: "",
     landingProxies,
   });

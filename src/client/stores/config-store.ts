@@ -11,6 +11,7 @@ export interface ConfigFormValues {
   level: string;
   regions: string;
   rate: string;
+  excludeInfoNodes: boolean;
   filter: string;
   landingProxies: LandingProxy[];
 }
@@ -45,6 +46,7 @@ export const useConfigStore = create<ConfigState>()((set, get) => {
       level: "warning",
       regions: "",
       rate: "",
+      excludeInfoNodes: true,
       filter: "",
       landingProxies: [],
     },

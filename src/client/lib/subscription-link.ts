@@ -11,6 +11,24 @@ export { parseSubscriptionAddress } from "../../subscription/params";
 
 const compatibilityWarningBytes = 8000;
 
+// 转换端会将节点名转为小写，并将冒号、日期分隔符等标点替换为空格。
+const infoNodePatterns = [
+  /^剩余流量(?:$| *(?:\d|不限|无限|已用完))/,
+  /^(?:距离)?(?:下次)?(?:流量)?重置(?:时间|日期|还有)? *(?:\d|每月)/,
+  /^(?:套餐到期(?:时间|日期)?|到期时间|到期日期) *(?:\d|长期有效|永久|永不)/,
+  /^官网(?:地址)? +https? /,
+];
+const infoNodeFilter = infoNodePatterns.map((pattern) => pattern.source).join("|");
+
+function buildNodeFilter(customFilter: string, excludeInfoNodes: boolean) {
+  const custom = customFilter.trim();
+  if (!excludeInfoNodes) {
+    return custom || undefined;
+  }
+
+  return custom ? infoNodeFilter + "|" + custom : infoNodeFilter;
+}
+
 /** 按包含域名的最终链接长度判断客户端兼容性。 */
 export function checkSubscriptionLink(link: string) {
   const bytes = new TextEncoder().encode(link).length;
@@ -46,7 +64,7 @@ export async function buildSubscriptionPath(values: ConfigFormValues) {
     level,
     regions: convert ? regions.trim() || undefined : undefined,
     rate: convert && rate.trim() ? Number(rate) : undefined,
-    filter: convert ? filter.trim() || undefined : undefined,
+    filter: convert ? buildNodeFilter(filter, values.excludeInfoNodes) : undefined,
     landing: convert ? landingProxies : [],
   });
   if (!result.success) {
