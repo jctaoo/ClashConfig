@@ -2,8 +2,12 @@
   "name": "clash-config",
   "type": "module",
   "version": "1.0.0",
+  "packageManager": "pnpm@10.17.1",
   "scripts": {
+    "typecheck": "tsc -b",
+    "format:check": "prettier --check --ignore-unknown --end-of-line auto --",
     "test": "vitest run",
+    "bench:cpu": "vitest run --mode cpu --pool forks",
     "test:watch": "vitest",
     "dev": "vite --host",
     "build": "vite build",

@@ -1,0 +1,5 @@
+pnpm-lock.yaml
+worker-configuration.d.ts
+src/geo/geo.js
+src/geo/geo.d.ts
+tests/__snapshots__/

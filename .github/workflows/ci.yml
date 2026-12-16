@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - name: Check formatting of changed files
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Manual runs and newly created branches check the latest commit.
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then
+            BASE=$(git rev-parse --verify HEAD^ || git hash-object -t tree /dev/null)
+          fi
+
+          git diff --name-only --diff-filter=ACMRT -z "$BASE" HEAD |
+            xargs -0 -r pnpm run format:check
+      - run: pnpm test
+      - run: pnpm build
+      - name: Measure subscription CPU
+        if: github.event_name == 'pull_request'
+        run: pnpm bench:cpu
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'pull_request'
+        with:
+          name: subscription-cpu
+          path: subscription-cpu.json
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
