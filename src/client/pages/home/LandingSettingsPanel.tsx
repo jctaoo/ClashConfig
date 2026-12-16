@@ -7,6 +7,7 @@ import { useConfigStore } from "@/client/stores/config-store";
 import { REGIONS } from "@/convert/regions";
 import { LandingProxiesSchema, type LandingProxy } from "@/landingProxies";
 import { ConfigSwitch } from "./ConfigSwitch";
+import { SettingsWarning } from "./SettingsWarning";
 
 const flags = import.meta.glob<string>("./flags/*.svg", { eager: true, import: "default" });
 
@@ -41,7 +42,8 @@ export function LandingSettingsPanel({ disabled }: { disabled: boolean }) {
         <div className="min-w-0 flex-1 basis-56 space-y-1">
           <h3 className="text-sm font-medium">SOCKS5 落地代理</h3>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            相同落地地区会自动归组。请保留前置地区的机场节点。
+            同地区自动归组，请保留前置地区的机场节点。
+            <SettingsWarning>账号密码会写入订阅链接，可能留在访问日志中。仅用可信服务。</SettingsWarning>
           </p>
         </div>
         <Button type="button" size="sm" variant="outline" onClick={addLanding}>
@@ -49,11 +51,6 @@ export function LandingSettingsPanel({ disabled }: { disabled: boolean }) {
           添加落地
         </Button>
       </div>
-      {landings.length > 0 && (
-        <p className="text-sm text-[color:var(--warning)]">
-          账号和密码会写入订阅链接，可能留在访问日志中。请仅使用可信服务。
-        </p>
-      )}
       {landings.map((entry, index) => (
         <LandingEditor
           key={index}
