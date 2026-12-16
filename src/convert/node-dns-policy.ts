@@ -55,8 +55,12 @@ function matches(pattern: string, domain: string) {
   return domain === pattern;
 }
 
-/** 保留能匹配机场节点的精确域名、后缀和单级通配规则，交由内核决定匹配优先级。 */
-export function extractNodeDnsPolicy(dns: AnyJson | undefined, proxies: AnyJson[]) {
+/** 提取订阅节点的 DNS 规则，为需要本地解析的订阅外节点保留默认 DoH。 */
+export function extractNodeDnsPolicy(
+  dns: AnyJson | undefined,
+  proxies: AnyJson[],
+  extraServers: readonly string[] = [],
+) {
   const domains = new Set<string>();
   for (const { server } of proxies) {
     if (typeof server === "string" && isDomain(server)) {
@@ -94,16 +98,38 @@ export function extractNodeDnsPolicy(dns: AnyJson | undefined, proxies: AnyJson[
     }
   }
 
-  return { defaults, policy, unmatched, directRules: [...directRules] };
+  // 同一域名无法按节点区分解析策略，共用时保留机场配置。
+  const extraPolicy: Policy = {};
+  for (const server of extraServers) {
+    const domain = server.toLowerCase();
+    if (!isDomain(domain) || domains.has(domain)) {
+      continue;
+    }
+
+    // 机场指定了节点默认 DNS，或其规则匹配该域名时，才单独指定国内 DoH。
+    if (defaults.length || Object.keys(policy).some((pattern) => matches(pattern, domain))) {
+      extraPolicy[domain] = [...dnsOverHttpsServers.domestic];
+    } else {
+      unmatched.add(domain);
+    }
+  }
+
+  return { defaults, policy, unmatched, extraPolicy, directRules: [...directRules] };
 }
 
 export type NodeDnsPolicy = ReturnType<typeof extractNodeDnsPolicy>;
 
-/** 将机场策略放入内核支持的 DNS 字段，避免节点默认 DNS 绕过普通域名策略。 */
+/** 将订阅和额外节点的解析策略写入内核支持的 DNS 字段。 */
 export function nodeDnsConfig(nodes: NodeDnsPolicy, core: ClientCoreType, supportsNodePolicy?: boolean) {
   const premium = core === ClientCoreType.ClashPremium;
-  const hasPolicy = Object.keys(nodes.policy).length > 0;
-  // 仅旧版 Mihomo 有匹配策略时省略节点默认 DNS。未知内核版本沿用原配置。
+  const policy = { ...nodes.policy, ...nodes.extraPolicy };
+  const hasPolicy = Object.keys(policy).length > 0;
+
+  // Stash 从 iOS/tvOS 3.6、macOS 4.3 起支持 proxy-server-nameserver，5.1 起支持节点域名策略。
+  // 当前未区分 Stash 平台，低于 5.1 或版本未知时统一回退到 nameserver-policy。
+  // TODO: 能确认支持节点默认 DNS 后，无需分流时保留 proxy-server-nameserver。
+  // 旧版 Mihomo 配置 proxy-server-nameserver 后，节点解析使用独立解析器，跳过 nameserver-policy。
+  // 需要按域名分流时省略该字段，让节点解析回退到普通解析器。
   const legacy = premium ? !supportsNodePolicy : supportsNodePolicy === false && hasPolicy;
   const defaults = nodes.defaults.length ? nodes.defaults : [...dnsOverHttpsServers.domestic];
 
@@ -111,18 +137,18 @@ export function nodeDnsConfig(nodes: NodeDnsPolicy, core: ClientCoreType, suppor
     return {
       proxyDns: {
         "proxy-server-nameserver": defaults,
-        ...(hasPolicy ? { "proxy-server-nameserver-policy": nodes.policy } : {}),
+        ...(hasPolicy ? { "proxy-server-nameserver-policy": policy } : {}),
       },
       domainPolicy: {},
     };
   }
 
-  const domainPolicy = { ...nodes.policy };
+  // 兼容路径没有节点默认 DNS，需在通用策略中逐个补齐未匹配的节点域名。
   for (const domain of nodes.unmatched) {
-    domainPolicy[domain] = defaults;
+    policy[domain] = defaults;
   }
 
-  return { proxyDns: undefined, domainPolicy };
+  return { proxyDns: undefined, domainPolicy: policy };
 }
 
 export type NodeDnsConfig = ReturnType<typeof nodeDnsConfig>;

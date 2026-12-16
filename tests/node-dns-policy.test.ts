@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test, vi } from "vitest";
 import worker from "../src/index";
-import { checkUserAgent, ClientType } from "../src/client";
+import { checkUserAgent, ClientCoreType, ClientType } from "../src/client";
+import { extractNodeDnsPolicy, nodeDnsConfig } from "../src/convert/node-dns-policy";
 import { dumpYAML, parseYAML } from "../src/utils";
 import { dnsOverHttpsServers } from "../src/convert/dns-policy";
 import { env, type KvEntry } from "./fixtures/cloudflare-workers";
@@ -25,6 +26,23 @@ const subscription = {
     },
   },
 };
+
+test("custom servers use domestic DoH without inheriting the subscription resolver", () => {
+  const defaults = ["192.0.2.53"];
+  const nodes = extractNodeDnsPolicy({ "proxy-server-nameserver": defaults }, subscription.proxies, [
+    "Custom.example",
+    "custom.example",
+    "192.0.2.42",
+    "2001:db8::1",
+    "hk.airport.example",
+  ]);
+
+  const { proxyDns } = nodeDnsConfig(nodes, ClientCoreType.Mihomo, true);
+  assert.deepEqual(proxyDns, {
+    "proxy-server-nameserver": defaults,
+    "proxy-server-nameserver-policy": { "custom.example": dnsOverHttpsServers.domestic },
+  });
+});
 
 beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => {});
@@ -72,6 +90,34 @@ test("legacy Stash assigns domestic DoH to every node domain when the airport pr
 });
 
 const mihomo = (version: string) => `Mihomo Meta v${version} windows amd64 with go1.24.7 test`;
+
+test.each(["Stash/3.6", "Stash/5.0.0", "Stash/unknown", mihomo("1.19.19")])(
+  "legacy %s maps node policies and unmatched UDP landings to nameserver-policy",
+  async (ua) => {
+    const params = new URLSearchParams();
+    for (const server of ["private.airport.example", "private.other.example"]) {
+      const proxy = { type: "socks5", server, port: 1080, udp: true };
+      params.append("landing", JSON.stringify({ name: server, viaRegion: "hk", proxy }));
+    }
+
+    const { dns } = await generate(ua, { "proxy-server-nameserver-policy": { [suffix]: resolver } }, params.toString());
+    assert.equal(dns["proxy-server-nameserver"], undefined);
+    assert.equal(dns["proxy-server-nameserver-policy"], undefined);
+    const policy = dns["nameserver-policy"];
+    assert.equal(policy[suffix], resolver);
+    assert.equal(policy[hosts[0]], undefined);
+    assert.deepEqual(policy[hosts[1]], dnsOverHttpsServers.domestic);
+    assert.deepEqual(policy["private.airport.example"], dnsOverHttpsServers.domestic);
+    assert.deepEqual(policy["private.other.example"], dnsOverHttpsServers.domestic);
+    if (ua.startsWith("Stash")) {
+      assert.equal(dns["follow-rule"], true);
+      assert.equal(policy["+.lan"], "system");
+    } else {
+      assert.equal(dns["respect-rules"], false);
+      assert.equal(policy["geosite:private"], "system");
+    }
+  },
+);
 
 test("client detection keeps the platform separate from DNS capability", () => {
   assert.deepEqual(checkUserAgent(mihomo("1.19.19")), {
