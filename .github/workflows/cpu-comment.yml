@@ -1,0 +1,106 @@
+name: Subscription CPU report
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: read
+  pull-requests: write
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: cpu-comment-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+    steps:
+      # 不检出或执行 PR 代码。只读取触发本次工作流的 CI 产物。
+      - uses: actions/download-artifact@v8
+        with:
+          name: subscription-cpu
+          path: report
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require("node:fs");
+            const run = context.payload.workflow_run;
+            const repo = context.repo;
+            const { data: pulls } = await github.rest.pulls.list({
+              ...repo,
+              state: "open",
+              base: "main",
+              head: `${run.head_repository.owner.login}:${run.head_branch}`,
+            });
+            const pr = pulls.find(({ head }) =>
+              head.sha === run.head_sha && head.repo?.id === run.head_repository.id && head.ref === run.head_branch
+            );
+            if (!pr) {
+              core.info("PR closed or superseded");
+              return;
+            }
+
+            const file = "report/subscription-cpu.json";
+            if (fs.statSync(file).size > 16384) {
+              throw new Error("CPU report too large");
+            }
+            const { rows, batches, batchSize, geoSiteSha256, geoCpuMs } = JSON.parse(fs.readFileSync(file, "utf8"));
+            const validCount = (n) => Number.isSafeInteger(n) && n > 0 && n <= 10000;
+            const validTime = (ms) => Number.isFinite(ms) && ms > 0 && ms < 60000;
+            if (typeof geoSiteSha256 !== "string" || !/^[a-f0-9]{64}$/.test(geoSiteSha256) || !validTime(geoCpuMs)) {
+              throw new Error("Invalid GeoSite measurement");
+            }
+            if (!Array.isArray(rows) || !rows.length || rows.length > 50 || !validCount(batches) || !validCount(batchSize)) {
+              throw new Error("Invalid CPU report");
+            }
+            const freeCpuMs = 10;
+            function formatCpu(ms) {
+              const value = ms.toFixed(2);
+              if (ms > freeCpuMs) {
+                const label = Number(value) === freeCpuMs ? `>${value}` : value;
+                return `🔴 **${label}**`;
+              }
+              return value;
+            }
+
+            const table = rows.map(({ client, plain, packed, landing, hit, miss, stale }) => {
+              const times = [plain, packed, landing, hit, miss, stale];
+              if (typeof client !== "string" || !/^[a-zA-Z0-9 .-]{1,40}$/.test(client) ||
+                  !times.every(validTime)) {
+                throw new Error("Invalid CPU sample");
+              }
+              return `| ${client} | ${times.map(formatCpu).join(" | ")} |`;
+            });
+
+            const marker = "<!-- subscription-cpu -->";
+            const body = [
+              marker,
+              "### 订阅转换 CPU 估算（毫秒/请求）",
+              "",
+              `PR 提交 \`${run.head_sha.slice(0, 7)}\` · [CI 运行记录](${run.html_url})`,
+              "",
+              `[Cloudflare Workers 免费版](https://developers.cloudflare.com/workers/platform/limits/#cpu-time) 每个 HTTP 请求的 CPU 时间上限为 **${freeCpuMs} ms**。🔴 表示 CI 估算值超过该上限，线上用量以 Workers 实测为准。`,
+              "",
+              "| 客户端 | 明文 | 网页默认 | 筛选与落地 | Token 命中 | Token 未命中 | Token 配置更新 |",
+              "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+              ...table,
+              "",
+              `预热后测量 ${batches} 批，每批 ${batchSize} 次。取各批单次平均 CPU 时间的中位数。`,
+              "",
+              `Stash 的 GeoSite 读取、解码及筛选中位数为 ${formatCpu(geoCpuMs)} ms，已计入表中。数据 SHA-256 前缀为 \`${geoSiteSha256.slice(0, 12)}\`。`,
+              "",
+              "Node.js 进程用户态和内核态 CPU 时间，使用脱敏订阅、内存 KV 和完整 geosite.dat。",
+              "不计 I/O 等待。运行器性能、JIT 和垃圾回收会影响结果，不能直接换算为 Cloudflare Workers 计费时间。",
+            ].join("\n");
+
+            const target = { ...repo, issue_number: pr.number };
+            const comments = await github.paginate(github.rest.issues.listComments, { ...target, per_page: 100 });
+            const previous = comments.find(c => c.user?.login === "github-actions[bot]" && c.body?.startsWith(marker));
+            if (previous) {
+              await github.rest.issues.updateComment({ ...repo, comment_id: previous.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...target, body });
+            }
