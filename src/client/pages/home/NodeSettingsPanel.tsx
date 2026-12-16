@@ -38,9 +38,14 @@ export function NodeSettingsPanel({ disabled }: { disabled: boolean }) {
           <Label htmlFor="excludeInfoNodes" className={disabled ? "w-fit" : "w-fit cursor-pointer"}>
             过滤订阅信息节点
           </Label>
-          <p id="excludeInfoNodes-description" className="text-sm leading-relaxed text-muted-foreground">
-            排除显示剩余流量、重置时间、套餐到期日或官网地址的节点。
-          </p>
+          <div id="excludeInfoNodes-description" className="space-y-1 text-sm leading-relaxed">
+            <p className="text-muted-foreground">按名称过滤显示剩余流量、重置时间、套餐到期日或官网地址的节点。</p>
+            {excludeInfoNodes && !disabled && (
+              <p className="text-[color:var(--warning)]">
+                自动识别可能误过滤正常节点或漏掉信息节点。导入前可打开「预览配置」核对节点列表。
+              </p>
+            )}
+          </div>
         </div>
         <ConfigSwitch
           id="excludeInfoNodes"

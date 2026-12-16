@@ -77,20 +77,53 @@ test.each([
 });
 
 test.each([
-  { excludeInfoNodes: true, keepNotices: false },
-  { excludeInfoNodes: false, keepNotices: true },
+  { ua: mihomoModern, excludeInfoNodes: true, keepNotices: false },
+  { ua: mihomoModern, excludeInfoNodes: false, keepNotices: true },
+  { ua: stashModern, excludeInfoNodes: true, keepNotices: false },
+  { ua: stashModern, excludeInfoNodes: false, keepNotices: true },
 ])(
-  "web subscription handles notices with excludeInfoNodes=$excludeInfoNodes",
-  async ({ excludeInfoNodes, keepNotices }) => {
-    const names = [
+  "$ua handles web subscription notices with excludeInfoNodes=$excludeInfoNodes",
+  async ({ ua, excludeInfoNodes, keepNotices }) => {
+    const notices = [
       "📊 剩余流量：123.45 GB",
+      "【剩余流量】1.2 TB",
+      "剩餘流量：100 GB",
+      "流量剩余：10 GB",
+      "剩余流量：0 B",
+      "剩余流量：已耗尽",
+      "剩余流量：不限",
+      "剩余流量：已用完",
       "距离下次重置还有：15 天",
+      "距离流量重置还剩 3 天",
+      "下次流量重置时间：2027/01/01",
       "套餐到期：2027-01-01",
+      "套餐到期时间：不限期",
+      "到期时间：长期有效",
+      "到期日期：2027-12-31 23:59:59",
       "官网：https://example.com",
+      "官网地址：HTTP://example.org",
+    ];
+    const preservedNames = [
+      "重置 01 香港专线",
+      "重置 2x 日本",
+      "香港 01 低流量倍率",
+      "日本 02 不限流量",
+      "官网专线",
+      "剩余流量 01",
+      "剩余流量：100 GB | HK 01",
+      "香港 | 剩余流量：100 GB",
+      "流量重置 1x",
+      "套餐到期 02 美国",
+      "到期时间：长期有效 | 日本",
+      "官网：https://example.com 香港专线",
+      "剩余流量",
+      "重置 01",
+      "套餐到期：2027-01-01 | HK",
+      "距离下次重置还有 15 天 | JP",
     ];
     const source = parseYAML(airport) as { proxies: { name: string }[] };
-    const notices = names.map((name) => ({ ...source.proxies[0], name }));
-    const yaml = dumpYAML({ ...source, proxies: [...notices, ...source.proxies] });
+    const proxies = [...notices, ...preservedNames].map((name) => ({ ...source.proxies[0], name }));
+    const yaml = dumpYAML({ ...source, proxies: [...proxies, ...source.proxies] });
     vi.mocked(fetch).mockResolvedValueOnce(new Response(yaml));
 
     const path = await buildSubscriptionPath({
@@ -105,19 +138,21 @@ test.each([
       filter: "",
       landingProxies: [],
     });
-    const config = parseYAML(await requestYaml(path, mihomoModern)) as {
+    const config = parseYAML(await requestYaml(path, ua)) as {
       proxies: { name: string }[];
       "proxy-groups": { proxies?: string[] }[];
     };
     const nodes = config.proxies.map((proxy) => proxy.name);
     const members = config["proxy-groups"].flatMap((group) => group.proxies ?? []);
-    for (const name of names) {
+    for (const name of [...preservedNames, "HK Demo 01"]) {
+      expect(nodes).toContain(name);
+      expect(members).toContain(name);
+    }
+
+    for (const name of notices) {
       expect(nodes.includes(name), name).toBe(keepNotices);
       expect(members.includes(name), name).toBe(keepNotices);
     }
-
-    expect(nodes).toContain("HK Demo 01");
-    expect(members).toContain("HK Demo 01");
   },
 );
 
