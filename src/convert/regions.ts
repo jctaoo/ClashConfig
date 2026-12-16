@@ -20,6 +20,13 @@ export const REGIONS = [
   // 可继续加入更多国家...
 ];
 
-export function regionGroupName(region: { emoji: string; name: string }): string {
-  return `${region.emoji} ${region.name}节点`;
+export function regionGroupName(region: { emoji: string; name: string }, suffix: "节点" | "落地" = "节点") {
+  return `${region.emoji} ${region.name}${suffix}`;
+}
+
+export function regionIcon(regionId: string) {
+  if (regionId === "unknown") {
+    return "https://fastly.jsdelivr.net/gh/clash-verge-rev/clash-verge-rev.github.io@main/docs/assets/icons/unknown.svg";
+  }
+  return `https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.3.2/flags/1x1/${regionId}.svg`;
 }

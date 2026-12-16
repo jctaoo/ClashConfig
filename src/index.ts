@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { routePath } from "hono/route";
+import { logger } from "hono/logger";
 import { convertSub, getOrFetchSubContent, getSubContent, TokenNotFoundError, JSONParseError } from "./sub";
 import { checkUserAgent } from "./client";
 import { DNSPolicySchema } from "./convert/dns";
@@ -7,15 +7,12 @@ import z from "zod";
 import { validator } from "hono/validator";
 import { timing } from "hono/timing";
 import { parseLandingParams, LandingProxyConfigError } from "./landingProxies";
+import { decodeSubscription } from "./subscription/codec";
+import { logLevels } from "./subscription/params";
 
 const app = new Hono();
 
-// 订阅 URL 中含有凭据，访问日志只记录路由模板。
-app.use(timing());
-app.use(async (c, next) => {
-  await next();
-  console.log(c.req.method, routePath(c), c.res.status);
-});
+app.use(logger()).use(timing());
 
 const SubQuerySchema = z.object({
   sub: z.string().min(1, "sub is required"),
@@ -29,7 +26,7 @@ const SubQuerySchema = z.object({
     .enum(["true", "false"])
     .default("true")
     .transform((val) => val === "true"),
-  level: z.enum(["debug", "info", "warning", "error", "silent"]).default("warning"),
+  level: z.enum(logLevels).default("warning"),
 
   regions: z
     .string("regions code divided by comma")
@@ -44,7 +41,22 @@ const SubQuerySchema = z.object({
  */
 app.get(
   "/sub",
-  validator("query", (value, c) => {
+  validator("query", async (value, c) => {
+    if (value.p !== undefined) {
+      if (typeof value.p !== "string" || Object.keys(value).length !== 1) {
+        return c.text("Expected a single p parameter.", 400);
+      }
+      try {
+        const params = await decodeSubscription(value.p);
+        return { ...params, regions: SubQuerySchema.shape.regions.parse(params.regions) };
+      } catch {
+        // 解码或校验错误可能包含订阅凭据，不能回显原始内容。
+        return c.text("Invalid subscription payload.", 400);
+      }
+    }
+
+    // 仅在没有 p 时兼容旧版明文链接，防止已导入客户端的订阅失效。
+    // 旧链接用 sub 指定订阅地址，每个落地代理对应一个 landing 参数。
     if (value.landingProxies !== undefined) {
       return c.text("Unsupported landingProxies parameter. Regenerate the link using one landing per proxy.", 400);
     }
@@ -52,7 +64,18 @@ app.get(
     if (!result.success) {
       return c.text(result.error.message, 400);
     }
-    return result.data;
+
+    // Hono 将单个 landing 传为字符串，重复参数传为有序数组。
+    const values = typeof value.landing === "string" ? [value.landing] : (value.landing ?? []);
+    try {
+      const landing = result.data.convert ? parseLandingParams(values) : [];
+      return { ...result.data, landing };
+    } catch (error) {
+      if (error instanceof LandingProxyConfigError) {
+        return c.text(error.message, 400);
+      }
+      throw error;
+    }
   }),
   async (c) => {
     const params = c.req.valid("query");
@@ -70,7 +93,6 @@ app.get(
 
     try {
       const { city, country } = c.req.raw.cf ?? {};
-      const landingProxies = params.convert ? parseLandingParams(c.req.queries("landing") ?? []) : [];
       console.log(`Retrieving subscription content from ${city}, ${country}`, { userAgent });
       const [yamlContent, subHeaders] = await getSubContent(params.sub, userAgent!);
 
@@ -84,7 +106,7 @@ app.get(
           dnsPolicy,
           disableQuic: params.quic,
           logLevel: params.level,
-          landingProxies,
+          landingProxies: params.landing,
           filter: {
             label: "custom-filter",
             maxBillingRate: params.rate,

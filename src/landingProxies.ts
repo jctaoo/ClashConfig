@@ -1,15 +1,16 @@
 import { z } from "zod";
 import { REGIONS } from "./convert/regions";
 
+const regionId = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.enum(REGIONS.map((region) => region.id)));
+
 export const LandingProxySchema = z.strictObject({
   name: z.string().trim().min(1),
-  viaRegion: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .refine((id) => REGIONS.some((region) => region.id === id), {
-      message: `viaRegion must be one of: ${REGIONS.map((region) => region.id).join(", ")}`,
-    }),
+  region: regionId.optional(),
+  viaRegion: regionId,
   proxy: z.strictObject({
     type: z.literal("socks5"),
     server: z.string().trim().min(1),

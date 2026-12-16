@@ -445,7 +445,7 @@ proxies:
     server: landing.example
     port: 1080
     udp: true
-    name: 测试落地节点
+    name: 测试落地
     dialer-proxy: 🇭🇰 香港节点
 proxy-groups:
   - interval: 0
@@ -454,10 +454,10 @@ proxy-groups:
     lazy: true
     max-failed-times: 3
     hidden: false
-    name: 测试落地
+    name: 测试落地组
     type: select
     proxies:
-      - 测试落地节点
+      - 测试落地
   - interval: 0
     timeout: 3000
     url: https://www.google.com/generate_204
@@ -494,7 +494,7 @@ proxy-groups:
       - 🇹🇼 台湾节点
       - 🇺🇸 美国节点
       - 🏳️ 未知节点
-      - 测试落地
+      - 测试落地组
     icon: >-
       https://fastly.jsdelivr.net/gh/clash-verge-rev/clash-verge-rev.github.io@main/docs/assets/icons/adjust.svg
   - interval: 0
@@ -525,7 +525,7 @@ proxy-groups:
       - 🇹🇼 台湾节点
       - 🇺🇸 美国节点
       - 🏳️ 未知节点
-      - 测试落地
+      - 测试落地组
     icon: >-
       https://fastly.jsdelivr.net/gh/clash-verge-rev/clash-verge-rev.github.io@main/docs/assets/icons/youtube.svg
   - interval: 0
@@ -556,7 +556,7 @@ proxy-groups:
       - 🇹🇼 台湾节点
       - 🇺🇸 美国节点
       - 🏳️ 未知节点
-      - 测试落地
+      - 测试落地组
     icon: >-
       https://fastly.jsdelivr.net/gh/clash-verge-rev/clash-verge-rev.github.io@main/docs/assets/icons/chatgpt.svg
   - interval: 0
@@ -587,7 +587,7 @@ proxy-groups:
       - 🇹🇼 台湾节点
       - 🇺🇸 美国节点
       - 🏳️ 未知节点
-      - 测试落地
+      - 测试落地组
     icon: >-
       https://fastly.jsdelivr.net/gh/clash-verge-rev/clash-verge-rev.github.io@main/docs/assets/icons/google.svg
   - interval: 0
@@ -618,7 +618,7 @@ proxy-groups:
       - 🇹🇼 台湾节点
       - 🇺🇸 美国节点
       - 🏳️ 未知节点
-      - 测试落地
+      - 测试落地组
     icon: >-
       https://fastly.jsdelivr.net/gh/clash-verge-rev/clash-verge-rev.github.io@main/docs/assets/icons/link.svg
   - interval: 0
@@ -649,7 +649,7 @@ proxy-groups:
       - 🇹🇼 台湾节点
       - 🇺🇸 美国节点
       - 🏳️ 未知节点
-      - 测试落地
+      - 测试落地组
     icon: >-
       https://fastly.jsdelivr.net/gh/clash-verge-rev/clash-verge-rev.github.io@main/docs/assets/icons/link.svg
   - interval: 0
@@ -680,7 +680,7 @@ proxy-groups:
       - 🇹🇼 台湾节点
       - 🇺🇸 美国节点
       - 🏳️ 未知节点
-      - 测试落地
+      - 测试落地组
     icon: >-
       https://fastly.jsdelivr.net/gh/clash-verge-rev/clash-verge-rev.github.io@main/docs/assets/icons/telegram.svg
   - interval: 0
@@ -711,7 +711,7 @@ proxy-groups:
       - 🇹🇼 台湾节点
       - 🇺🇸 美国节点
       - 🏳️ 未知节点
-      - 测试落地
+      - 测试落地组
     icon: >-
       https://fastly.jsdelivr.net/gh/clash-verge-rev/clash-verge-rev.github.io@main/docs/assets/icons/google.svg
   - interval: 0
@@ -742,7 +742,7 @@ proxy-groups:
       - 🇹🇼 台湾节点
       - 🇺🇸 美国节点
       - 🏳️ 未知节点
-      - 测试落地
+      - 测试落地组
     icon: >-
       https://fastly.jsdelivr.net/gh/clash-verge-rev/clash-verge-rev.github.io@main/docs/assets/icons/apple.svg
   - interval: 0
@@ -773,7 +773,7 @@ proxy-groups:
       - 🇹🇼 台湾节点
       - 🇺🇸 美国节点
       - 🏳️ 未知节点
-      - 测试落地
+      - 测试落地组
     icon: >-
       https://fastly.jsdelivr.net/gh/clash-verge-rev/clash-verge-rev.github.io@main/docs/assets/icons/microsoft.svg
   - interval: 0

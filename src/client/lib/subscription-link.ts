@@ -1,15 +1,40 @@
 import type { ConfigFormValues } from "@/client/stores/config-store";
-import { LandingProxiesSchema } from "../../landingProxies";
+import {
+  encodeSubscription,
+  maxPayloadBytes,
+  maxSubscriptionUrlBytes,
+  SubscriptionTooLargeError,
+} from "../../subscription/codec";
+import { SubscriptionParamsSchema } from "../../subscription/params";
+
+export { parseSubscriptionAddress } from "../../subscription/params";
 
 const compatibilityWarningBytes = 8000;
-const maxWorkerUrlBytes = 16 * 1024;
 
-/** 按最终订阅地址（含站点域名和百分号编码）判断能否导入。 */
-export function buildSubscriptionLink(values: ConfigFormValues, origin: string) {
-  const path = buildSubscriptionPath(values);
-  const link = path ? origin + path : "";
+// 转换端将名称转为小写，并把小数点、日期分隔符等标点合并为空格。
+// 只匹配完整的信息行，保留带线路前缀、后缀或仅有编号的节点。
+const infoNodePatterns = [
+  /^(?:剩[余餘]流量|流量剩[余餘]) ?(?:\d+(?: \d+)? ?(?:b|[kmgt](?:i?b)?)|不限|无限|已用完|已耗尽)$/,
+  /^(?:距离)?(?:下次)?(?:流量)?重置(?:还有|还剩)? ?\d+ ?天$/,
+  /^(?:(?:下次)?(?:流量)?重置|套餐到期|到期)(?:时间|日期)? ?20\d{2} \d{1,2} \d{1,2}(?: \d{1,2} \d{2}(?: \d{2})?)?$/,
+  /^(?:套餐)?到期(?:时间|日期)? ?(?:长期有效|永久有效|永久|永不到期|不限期)$/,
+  /^官网(?:地址)? https? (?:www )?[a-z0-9]+ [a-z]{2,}$/,
+];
+const infoNodeFilter = infoNodePatterns.map((pattern) => pattern.source).join("|");
+
+function buildNodeFilter(customFilter: string, excludeInfoNodes: boolean) {
+  const custom = customFilter.trim();
+  if (!excludeInfoNodes) {
+    return custom || undefined;
+  }
+
+  return custom ? infoNodeFilter + "|" + custom : infoNodeFilter;
+}
+
+/** 按包含域名的最终链接长度判断客户端兼容性。 */
+export function checkSubscriptionLink(link: string) {
   const bytes = new TextEncoder().encode(link).length;
-  if (bytes > maxWorkerUrlBytes) {
+  if (bytes > maxSubscriptionUrlBytes) {
     return { link: "", bytes, warning: "订阅链接超过 16 KB，请减少配置或使用 Token。" };
   }
 
@@ -17,76 +42,36 @@ export function buildSubscriptionLink(values: ConfigFormValues, origin: string) 
   return { link, bytes, warning };
 }
 
-/** 校验订阅地址的格式，保留去掉首尾空白后的原始地址。 */
-export function parseSubscriptionAddress(input: string) {
-  const address = input.trim();
-  if (!address) {
-    return { status: "empty" } as const;
-  }
-
-  // URL 解析器可能补全 HTTP 地址的斜杠，Worker 也支持用逗号分隔元数据和内容的 data: 地址。
-  const isHttpAddress = /^https?:\/\/[^/\\?#]/i.test(address) && !/[\\\u0000-\u0020\u007f]/.test(address);
-  const isDataAddress = /^data:[^,]*,/i.test(address);
-  if (!isHttpAddress && !isDataAddress) {
-    return { status: "invalid" } as const;
-  }
-
+/** 生成网页导入链接，表单无效时不提供可复制的地址。 */
+export async function buildSubscriptionLink(values: ConfigFormValues, origin: string) {
   try {
-    new URL(address);
-    return { status: "valid", address } as const;
-  } catch {
-    return { status: "invalid" } as const;
+    const path = await buildSubscriptionPath(values);
+    return checkSubscriptionLink(path ? origin + path : "");
+  } catch (error) {
+    if (error instanceof SubscriptionTooLargeError) {
+      return { link: "", bytes: 0, warning: `配置超过 ${maxPayloadBytes / 1024} KB，请减少配置或使用 Token。` };
+    }
+    throw error;
   }
 }
 
-/**
- * 把表单值转换为订阅转换接口 `/sub` 的相对路径。
- * 由 URLSearchParams 编码原始订阅地址。关闭优化时省略优化参数。
- *
- * @returns 带查询参数的相对路径。订阅地址或启用的落地配置无效时，返回空字符串。
- */
-export function buildSubscriptionPath(values: ConfigFormValues) {
-  const { subUrl, convert } = values;
-  const subscription = parseSubscriptionAddress(subUrl);
-  if (subscription.status !== "valid") {
+/** 将有效表单编码为 /sub 路径。关闭优化时跳过未启用字段的校验。 */
+export async function buildSubscriptionPath(values: ConfigFormValues) {
+  const { subUrl, convert, dnsPolicy, quic, level, regions, rate, filter, landingProxies } = values;
+  const result = SubscriptionParamsSchema.safeParse({
+    sub: subUrl,
+    convert,
+    ...dnsPolicy,
+    quic,
+    level,
+    regions: convert ? regions.trim() || undefined : undefined,
+    rate: convert && rate.trim() ? Number(rate) : undefined,
+    filter: convert ? buildNodeFilter(filter, values.excludeInfoNodes) : undefined,
+    landing: convert ? landingProxies : [],
+  });
+  if (!result.success) {
     return "";
   }
 
-  const params = new URLSearchParams({
-    sub: subscription.address,
-    convert: String(convert),
-  });
-
-  // 接口会先校验参数，禁用的字段即使保留了无效值也不应影响导入。
-  if (!convert) {
-    return `/sub?${params.toString()}`;
-  }
-
-  if (values.landingProxies.length > 0) {
-    const result = LandingProxiesSchema.safeParse(values.landingProxies);
-    if (!result.success) {
-      return "";
-    }
-    for (const landing of result.data) {
-      params.append("landing", JSON.stringify(landing));
-    }
-  }
-
-  const { dnsPolicy, quic, level, regions, rate, filter } = values;
-  params.set("nameserver", dnsPolicy.nameserver);
-  params.set("rules", dnsPolicy.rules);
-  params.set("quic", String(quic));
-  params.set("level", level);
-
-  if (regions.trim()) {
-    params.set("regions", regions.trim());
-  }
-  if (rate.trim()) {
-    params.set("rate", String(parseInt(rate.trim(), 10)));
-  }
-  if (filter.trim()) {
-    params.set("filter", filter.trim());
-  }
-
-  return `/sub?${params.toString()}`;
+  return `/sub?p=${await encodeSubscription(result.data)}`;
 }

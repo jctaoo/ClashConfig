@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import worker from "../src/index";
+import { buildSubscriptionPath } from "../src/client/lib/subscription-link";
 import type { LandingProxy } from "../src/landingProxies";
-import { parseYAML } from "../src/utils";
+import { dumpYAML, parseYAML } from "../src/utils";
 import { env, type KvEntry } from "./fixtures/cloudflare-workers";
 
 vi.mock("../src/geo/geoHelper", () => ({
@@ -29,9 +30,7 @@ const stashModern = "Stash/5.1.0 Clash/1.9.0";
 
 beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => {});
-  vi.spyOn(globalThis, "fetch")
-    .mockRejectedValue(new Error("Unexpected network request"))
-    .mockResolvedValueOnce(new Response(airport));
+  vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Unexpected network request"));
 });
 
 afterEach(() => {
@@ -57,6 +56,7 @@ test.each([
   for (const proxy of landingProxies) {
     params.append("landing", JSON.stringify(proxy));
   }
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(airport));
   const yaml = await requestYaml(`/sub?${params}`, ua);
   await expect(yaml).toMatchFileSnapshot(`./__snapshots__/${name}.yaml`);
 
@@ -76,7 +76,88 @@ test.each([
   expect(fetch).toHaveBeenCalledExactlyOnceWith(upstream, expect.anything());
 });
 
+test.each([
+  { ua: mihomoModern, excludeInfoNodes: true, keepNotices: false },
+  { ua: mihomoModern, excludeInfoNodes: false, keepNotices: true },
+  { ua: stashModern, excludeInfoNodes: true, keepNotices: false },
+  { ua: stashModern, excludeInfoNodes: false, keepNotices: true },
+])(
+  "$ua handles web subscription notices with excludeInfoNodes=$excludeInfoNodes",
+  async ({ ua, excludeInfoNodes, keepNotices }) => {
+    const notices = [
+      "📊 剩余流量：123.45 GB",
+      "【剩余流量】1.2 TB",
+      "剩餘流量：100 GB",
+      "流量剩余：10 GB",
+      "剩余流量：0 B",
+      "剩余流量：已耗尽",
+      "剩余流量：不限",
+      "剩余流量：已用完",
+      "距离下次重置还有：15 天",
+      "距离流量重置还剩 3 天",
+      "下次流量重置时间：2027/01/01",
+      "套餐到期：2027-01-01",
+      "套餐到期时间：不限期",
+      "到期时间：长期有效",
+      "到期日期：2027-12-31 23:59:59",
+      "官网：https://example.com",
+      "官网地址：HTTP://example.org",
+    ];
+    const preservedNames = [
+      "重置 01 香港专线",
+      "重置 2x 日本",
+      "香港 01 低流量倍率",
+      "日本 02 不限流量",
+      "官网专线",
+      "剩余流量 01",
+      "剩余流量：100 GB | HK 01",
+      "香港 | 剩余流量：100 GB",
+      "流量重置 1x",
+      "套餐到期 02 美国",
+      "到期时间：长期有效 | 日本",
+      "官网：https://example.com 香港专线",
+      "剩余流量",
+      "重置 01",
+      "套餐到期：2027-01-01 | HK",
+      "距离下次重置还有 15 天 | JP",
+    ];
+    const source = parseYAML(airport) as { proxies: { name: string }[] };
+    const proxies = [...notices, ...preservedNames].map((name) => ({ ...source.proxies[0], name }));
+    const yaml = dumpYAML({ ...source, proxies: [...proxies, ...source.proxies] });
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(yaml));
+
+    const path = await buildSubscriptionPath({
+      subUrl: upstream,
+      convert: true,
+      dnsPolicy: { nameserver: "strict", rules: "remote" },
+      quic: true,
+      level: "warning",
+      regions: "",
+      rate: "",
+      excludeInfoNodes,
+      filter: "",
+      landingProxies: [],
+    });
+    const config = parseYAML(await requestYaml(path, ua)) as {
+      proxies: { name: string }[];
+      "proxy-groups": { proxies?: string[] }[];
+    };
+    const nodes = config.proxies.map((proxy) => proxy.name);
+    const members = config["proxy-groups"].flatMap((group) => group.proxies ?? []);
+    for (const name of [...preservedNames, "HK Demo 01"]) {
+      expect(nodes).toContain(name);
+      expect(members).toContain(name);
+    }
+
+    for (const name of notices) {
+      expect(nodes.includes(name), name).toBe(keepNotices);
+      expect(members.includes(name), name).toBe(keepNotices);
+    }
+  },
+);
+
 test.each(["clash-verge/v2.4.2", "flclash/v0.9.4"])("%s applies filters, DNS and routing", async (ua) => {
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(airport));
   const params = new URLSearchParams({
     sub: upstream,
     regions: "HK,JP,SG",
@@ -88,4 +169,20 @@ test.each(["clash-verge/v2.4.2", "flclash/v0.9.4"])("%s applies filters, DNS and
   });
   const yaml = await requestYaml(`/sub?${params}`, ua);
   await expect(yaml).toMatchFileSnapshot("./__snapshots__/clash-verge.yaml");
+
+  const packed = await buildSubscriptionPath({
+    subUrl: upstream,
+    convert: true,
+    dnsPolicy: { nameserver: "direct", rules: "always-resolve" },
+    quic: false,
+    level: "warning",
+    excludeInfoNodes: false,
+    regions: "HK,JP,SG",
+    rate: "1",
+    filter: "demo 01$",
+    landingProxies: [],
+  });
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(airport));
+  expect(await requestYaml(packed, ua)).toBe(yaml);
+  expect(fetch).toHaveBeenLastCalledWith(upstream, expect.anything());
 });

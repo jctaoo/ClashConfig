@@ -40,7 +40,9 @@ export function LandingSettingsPanel({ disabled }: { disabled: boolean }) {
       <div className="workspace-setting-item flex-wrap">
         <div className="min-w-0 flex-1 basis-56 space-y-1">
           <h3 className="text-sm font-medium">SOCKS5 落地代理</h3>
-          <p className="text-sm leading-relaxed text-muted-foreground">请在上方筛选时保留前置地区的节点。</p>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            相同落地地区会自动归组。请保留前置地区的机场节点。
+          </p>
         </div>
         <Button type="button" size="sm" variant="outline" onClick={addLanding}>
           <Plus aria-hidden="true" />
@@ -86,6 +88,12 @@ interface LandingEditorProps {
 function LandingEditor({ entry, index, disabled, onChange, onRemove }: LandingEditorProps) {
   const id = `landing-${index}`;
   const { proxy } = entry;
+  const regionOptions = REGIONS.map((region) => (
+    <SelectItem key={region.id} value={region.id}>
+      <RegionFlag regionId={region.id} />
+      {region.name}
+    </SelectItem>
+  ));
 
   function updateProxy(changes: Partial<LandingProxy["proxy"]>) {
     onChange({ ...entry, proxy: { ...proxy, ...changes } });
@@ -100,15 +108,31 @@ function LandingEditor({ entry, index, disabled, onChange, onRemove }: LandingEd
           移除
         </Button>
       </div>
-      <div className="grid gap-2">
+      <div className="col-span-full grid gap-2">
         <Label htmlFor={id + "-name"}>落地名称</Label>
         <Input
           id={id + "-name"}
           variant="filled"
-          placeholder="例如 新加坡落地"
+          placeholder="例如 新加坡落地1"
           value={entry.name}
           onChange={(event) => onChange({ ...entry, name: event.target.value })}
         />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor={id + "-destination"}>落地地区</Label>
+        <Select
+          disabled={disabled}
+          value={entry.region ?? "standalone"}
+          onValueChange={(region) => onChange({ ...entry, region: region === "standalone" ? undefined : region })}
+        >
+          <SelectTrigger id={id + "-destination"} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="standalone">独立成组</SelectItem>
+            {regionOptions}
+          </SelectContent>
+        </Select>
       </div>
       <div className="grid gap-2">
         <Label htmlFor={id + "-region"}>前置地区</Label>
@@ -120,14 +144,7 @@ function LandingEditor({ entry, index, disabled, onChange, onRemove }: LandingEd
           <SelectTrigger id={id + "-region"} className="w-full">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
-            {REGIONS.map((region) => (
-              <SelectItem key={region.id} value={region.id}>
-                <RegionFlag regionId={region.id} />
-                {region.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
+          <SelectContent>{regionOptions}</SelectContent>
         </Select>
       </div>
       <div className="grid gap-2">

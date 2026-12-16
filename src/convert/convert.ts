@@ -5,7 +5,7 @@ import type { AnyJson } from "./type";
 import { generalConfig } from "./general";
 import { type ClientInfo, ClientType, isBareCore } from "../client";
 import { rules } from "./rules";
-import { REGIONS, regionGroupName } from "./regions";
+import { REGIONS, regionGroupName, regionIcon } from "./regions";
 import { parseLandingProxies, type LandingProxy } from "../landingProxies";
 import { buildLandingProxies, validateProxyReferences } from "./landing";
 
@@ -59,8 +59,6 @@ function proxyGroups(proxies: AnyJson[], usingSvgIcon: boolean, landingProxies: 
     hidden: false,
   };
 
-  const landingGroupNames = landingProxies.map((landing) => landing.name);
-
   function generateRuleBasedGroup(name: string, options: AnyJson) {
     const group = {
       ...groupBaseOption,
@@ -102,17 +100,13 @@ function proxyGroups(proxies: AnyJson[], usingSvgIcon: boolean, landingProxies: 
 
   const regionBasedGroups = Object.entries(regionsToProxies).map(([regionId, proxies]) => {
     const region = REGIONS.find((r) => r.id === regionId) ?? UNKNOWN_REGION;
-    const icon =
-      regionId === "unknown"
-        ? "https://fastly.jsdelivr.net/gh/clash-verge-rev/clash-verge-rev.github.io@main/docs/assets/icons/unknown.svg"
-        : `https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.3.2/flags/1x1/${region.id}.svg`;
 
     return {
       ...groupBaseOption,
       name: regionGroupName(region),
       type: "select",
       proxies: proxies.map((proxy) => proxy.name),
-      icon: icon,
+      icon: regionIcon(regionId),
     };
   });
 
@@ -124,7 +118,8 @@ function proxyGroups(proxies: AnyJson[], usingSvgIcon: boolean, landingProxies: 
     return a.name.localeCompare(b.name);
   });
 
-  // 通用地区节点组
+  const landing = buildLandingProxies(landingProxies, regionBasedGroups);
+  const landingGroupNames = landing.groups.map((group) => group.name);
   const regionGroupNames = regionBasedGroups.map((group) => group.name);
 
   // declare modes
@@ -256,23 +251,23 @@ function proxyGroups(proxies: AnyJson[], usingSvgIcon: boolean, landingProxies: 
     },
   ];
 
+  const allGroups: (AnyJson & { icon?: string })[] = [
+    ...landing.groups.map((group) => ({ ...groupBaseOption, ...group })),
+    ...proxyGroupsConfig,
+  ];
   if (!usingSvgIcon) {
-    // 保守模式不要设置 svg icon
-    for (const group of proxyGroupsConfig) {
-      if ("icon" in group && group.icon.endsWith(".svg")) {
-        // @ts-expect-error
+    for (const group of allGroups) {
+      if (group.icon?.endsWith(".svg")) {
         delete group.icon;
       }
     }
   }
 
   if (landingProxies.length === 0) {
-    return { "proxy-groups": proxyGroupsConfig };
+    return { "proxy-groups": allGroups };
   }
 
-  const landing = buildLandingProxies(landingProxies, regionBasedGroups);
   const allProxies = [...proxies, ...landing.proxies];
-  const allGroups = [...landing.groups.map((group) => ({ ...groupBaseOption, ...group })), ...proxyGroupsConfig];
   validateProxyReferences(allProxies, allGroups);
 
   return { proxies: allProxies, "proxy-groups": allGroups };
