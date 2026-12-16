@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test, vi } from "vitest";
 import { ClientType } from "../src/client";
 import { convertClashConfig } from "../src/convert/convert";
+import { dnsOverHttpsServers } from "../src/convert/dns-policy";
 import { LandingProxyConfigError, parseLandingProxies, type LandingProxy } from "../src/landingProxies";
 import worker from "../src/index";
 import { dumpYAML, parseYAML } from "../src/utils";
@@ -234,6 +235,91 @@ test("UDP is opt-in and SOCKS5 authentication is optional", () => {
   assert.equal(node.username, undefined);
   assert.equal(node.password, undefined);
 });
+
+test.each([ClientType.MihomoBare, ClientType.Stash])(
+  "native node DNS isolates UDP landings from airport defaults and suffix rules for client %i",
+  (clientType) => {
+    const airport = airportConfig();
+    airport.proxies[0].server = "hk.example.invalid";
+    const defaults = ["192.0.2.53"];
+    const suffix = { "+.example.invalid": "192.0.2.54" };
+    const dns = { "proxy-server-nameserver": defaults, "proxy-server-nameserver-policy": suffix };
+    const udp = landing({ proxy: { ...landing().proxy, udp: true } });
+    const shared = landing({ name: "shared", proxy: { ...udp.proxy, server: "HK.example.invalid" } });
+    const config = convert([udp, shared], { clientType, supportsNodePolicy: true, config: { ...airport, dns } });
+
+    assert.deepEqual(config.dns["proxy-server-nameserver"], defaults);
+    assert.deepEqual(config.dns["proxy-server-nameserver-policy"], {
+      ...suffix,
+      [udp.proxy.server]: dnsOverHttpsServers.domestic,
+    });
+    assert.equal(config.dns["nameserver-policy"][udp.proxy.server], undefined);
+  },
+);
+
+test("UDP landings reuse the built-in default unless an airport suffix matches", () => {
+  const udp = landing({ proxy: { ...landing().proxy, udp: true } });
+  const options = { clientType: ClientType.MihomoBare, supportsNodePolicy: true };
+  assert.deepEqual(convert([udp], options).dns, convert([], options).dns);
+
+  const airport = airportConfig();
+  airport.proxies[0].server = "hk.example.invalid";
+  const suffix = { "+.example.invalid": "192.0.2.54" };
+  const config = { ...airport, dns: { "nameserver-policy": suffix } };
+  assert.deepEqual(convert([udp], { ...options, config }).dns["proxy-server-nameserver-policy"], {
+    ...suffix,
+    [udp.proxy.server]: dnsOverHttpsServers.domestic,
+  });
+});
+
+test("without airport DNS only legacy Stash needs an explicit default for a UDP landing", () => {
+  const udp = landing({ proxy: { ...landing().proxy, udp: true } });
+  const mihomo = { clientType: ClientType.MihomoBare, supportsNodePolicy: false };
+  assert.deepEqual(convert([udp], mihomo).dns, convert([], mihomo).dns);
+
+  const stash = { clientType: ClientType.Stash, supportsNodePolicy: false };
+  const { dns } = convert([udp], stash);
+  assert.deepEqual(dns["nameserver-policy"], { [udp.proxy.server]: dnsOverHttpsServers.domestic });
+  assert.equal(dns["proxy-server-nameserver"], undefined);
+  assert.equal(dns["proxy-server-nameserver-policy"], undefined);
+});
+
+test("airport defaults only require an override for UDP domains on supported clients", () => {
+  function options(supportsNodePolicy = true) {
+    const config = { ...airportConfig(), dns: { "proxy-server-nameserver": ["192.0.2.53"] } };
+    return { clientType: ClientType.MihomoBare, supportsNodePolicy, config };
+  }
+
+  const udp = landing({ proxy: { ...landing().proxy, udp: true } });
+  const ip = landing({ proxy: { ...udp.proxy, server: "192.0.2.10" } });
+  const baseline = convert([], options()).dns;
+  assert.deepEqual(convert([landing()], options()).dns, baseline);
+  assert.deepEqual(convert([ip], options()).dns, baseline);
+  assert.deepEqual(convert([ip], options(false)).dns, baseline);
+  assert.deepEqual(convert([udp], options()).dns["proxy-server-nameserver-policy"], {
+    [udp.proxy.server]: dnsOverHttpsServers.domestic,
+  });
+});
+
+test.each([ClientType.MihomoBare, ClientType.Stash])(
+  "legacy client %i separates UDP landing DNS even when the airport only supplies a default",
+  (clientType) => {
+    const airport = airportConfig();
+    airport.proxies[0].server = "hk.airport.example";
+    const defaults = ["192.0.2.53"];
+    const udp = landing({ proxy: { ...landing().proxy, udp: true } });
+    const { dns } = convert([udp], {
+      clientType,
+      supportsNodePolicy: false,
+      config: { ...airport, dns: { "proxy-server-nameserver": defaults } },
+    });
+
+    assert.equal(dns["proxy-server-nameserver"], undefined);
+    assert.equal(dns["proxy-server-nameserver-policy"], undefined);
+    assert.deepEqual(dns["nameserver-policy"]["hk.airport.example"], defaults);
+    assert.deepEqual(dns["nameserver-policy"][udp.proxy.server], dnsOverHttpsServers.domestic);
+  },
+);
 
 test("legacy Mihomo preserves airport DNS rules without adding a landing override", () => {
   const airport = airportConfig();

@@ -347,8 +347,9 @@ export function convertClashConfig(options: ClashConfigOptions): AnyJson {
     filterNodes(config, filter);
   }
 
-  // 仅匹配筛选后保留的机场节点，避免把落地服务器当成订阅节点。
-  const nodeDns = extractNodeDnsPolicy(config.dns, config.proxies);
+  // SOCKS5 的 UDP 中继未指定地址时，客户端可能需要本地解析落地服务器。
+  const extraServers = landingProxies.filter(({ proxy }) => proxy.udp).map(({ proxy }) => proxy.server);
+  const nodeDns = extractNodeDnsPolicy(config.dns, config.proxies, extraServers);
 
   // General Config
   mergeConfig(config, generalConfig(bareCore, logLevel));

@@ -81,6 +81,9 @@ dns:
     node-46.other.example:
       - https://223.5.5.5/dns-query
       - https://doh.pub/dns-query
+    landing.example:
+      - https://223.5.5.5/dns-query
+      - https://doh.pub/dns-query
   follow-rule: true
 proxies:
   - name: HK Demo 01
