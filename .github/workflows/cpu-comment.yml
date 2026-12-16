@@ -78,22 +78,22 @@ jobs:
             const marker = "<!-- subscription-cpu -->";
             const body = [
               marker,
-              "### 订阅转换 CPU 估算（毫秒/请求）",
+              "### Estimated CPU time for subscription conversion (ms/request)",
               "",
-              `PR 提交 \`${run.head_sha.slice(0, 7)}\` · [CI 运行记录](${run.html_url})`,
+              `Commit \`${run.head_sha.slice(0, 7)}\` · [CI run](${run.html_url})`,
               "",
-              `[Cloudflare Workers 免费版](https://developers.cloudflare.com/workers/platform/limits/#cpu-time) 每个 HTTP 请求的 CPU 时间上限为 **${freeCpuMs} ms**。🔴 表示 CI 估算值超过该上限，线上用量以 Workers 实测为准。`,
+              `🔴 marks estimates above the [Cloudflare Workers Free plan](https://developers.cloudflare.com/workers/platform/limits/#cpu-time) limit of **${freeCpuMs} ms** of CPU time per HTTP request. Check Workers metrics for actual usage.`,
               "",
-              "| 客户端 | 明文 | 网页默认 | 筛选与落地 | Token 命中 | Token 未命中 | Token 配置更新 |",
+              "| Client | Plain URL | Web defaults | Filters + landing proxy | Token cache hit | Token cache miss | Token config update |",
               "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
               ...table,
               "",
-              `预热后测量 ${batches} 批，每批 ${batchSize} 次。取各批单次平均 CPU 时间的中位数。`,
+              `After warm-up, CI ran ${batches} batches of ${batchSize} requests per scenario. Each cell shows the median of the per-request averages across batches.`,
               "",
-              `Stash 的 GeoSite 读取、解码及筛选中位数为 ${formatCpu(geoCpuMs)} ms，已计入表中。数据 SHA-256 前缀为 \`${geoSiteSha256.slice(0, 12)}\`。`,
+              `Stash took a median of ${formatCpu(geoCpuMs)} ms to read, decode, and filter GeoSite data. The table includes this time. SHA-256 prefix of the data file: \`${geoSiteSha256.slice(0, 12)}\`.`,
               "",
-              "Node.js 进程用户态和内核态 CPU 时间，使用脱敏订阅、内存 KV 和完整 geosite.dat。",
-              "不计 I/O 等待。运行器性能、JIT 和垃圾回收会影响结果，不能直接换算为 Cloudflare Workers 计费时间。",
+              "CI measures Node.js user and system CPU time using a sanitized subscription, in-memory KV, and the full `geosite.dat` file. It excludes I/O wait.",
+              "Runner performance, JIT compilation, and garbage collection can affect estimates. Billed Workers CPU time may differ.",
             ].join("\n");
 
             const target = { ...repo, issue_number: pr.number };
